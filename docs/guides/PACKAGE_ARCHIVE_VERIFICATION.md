@@ -23,6 +23,9 @@ release qualification evidence.
 Run the structural comparison, pre-publication presentation checks, and clean
 Composer installation probe against the immutable RC.2 release commit. The
 tag preserves the qualified candidate content and its undated CHANGELOG entry.
+Run the command from a checkout of the `v1.0.0-rc.2` tag. Its verifier checks the
+exact Persistence RC required by that release. The current verifier checks the
+Persistence Stable range for the next candidate.
 
 ```bash
 candidate=077e5693aec227a1b2551f18f0cef0b2a4db4987
@@ -34,8 +37,7 @@ the specified commit's CHANGELOG and runs only the structural comparison when
 there is no undated candidate.
 
 The qualification probe inspects the local Category TAR through synthetic
-Composer metadata and resolves the pinned Persistence RC from its published
-distribution. The exact RC.2 `main` SHA passed Full Applicable CI, both archive
+Composer metadata and resolves Persistence from its published distribution. The exact RC.2 `main` SHA passed Full Applicable CI, both archive
 checks, and review of the release presentation and Composer requirements.
 [RC.2 qualification evidence in PR #71](https://github.com/Maatify-ltd/php-category/pull/71#issuecomment-6901230691).
 

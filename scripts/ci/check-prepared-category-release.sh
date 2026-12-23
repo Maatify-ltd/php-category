@@ -5,8 +5,7 @@ set -euo pipefail
 candidate="$1"
 target="$2"
 work="$3"
-persistence_version=1.0.0-rc.1
-persistence_reference=34c3b874525d36ae064c162cdd553bc75d18772b
+persistence_constraint='^1.0'
 consumer_category_constraint=''
 
 fail() {
@@ -42,24 +41,24 @@ verify_presentation() {
         fail 'README shows an Install badge for an unpublished candidate.'
     fi
     install_text="$(tr '\n\\\047\042' '    ' < "$readme" | tr -s '[:space:]' ' ')"
-    if [[ "$install_text" == *"composer require maatify/php-category:$target@RC maatify/php-persistence:$persistence_version@RC "* ]]; then
+    if [[ "$install_text" == *"composer require maatify/php-category:$target@RC "* ]]; then
         consumer_category_constraint="$target@RC"
-    elif [[ "$install_text" == *"composer require maatify/php-category:$target maatify/php-persistence:$persistence_version@RC "* ]]; then
+    elif [[ "$install_text" == *"composer require maatify/php-category:$target "* ]]; then
         consumer_category_constraint="$target"
     else
-        fail 'README does not show the exact scoped Category and Persistence RC install command.'
+        fail 'README does not show the exact scoped Category install command.'
     fi
     grep -F "| \`v$target\` |" "$artifact/SECURITY.md" | grep -F 'Prepared Release Candidate' >/dev/null \
         || fail 'SECURITY does not list the exact candidate as prepared.'
     grep -Fq '| Stable release lines | None |' "$artifact/SECURITY.md" \
         || fail 'SECURITY must preserve the absence of a Stable support line.'
-    jq -e --arg persistence "$persistence_version" '
+    jq -e --arg persistence "$persistence_constraint" '
         .name == "maatify/php-category" and .type == "library" and .license == "proprietary"
         and (has("version") | not)
         and (.require | (has("maatify/persistence") | not)
-            and .["maatify/php-persistence"] == (">=" + $persistence + " <=" + $persistence))
+            and .["maatify/php-persistence"] == $persistence)
     ' "$artifact/composer.json" >/dev/null \
-        || fail 'Composer manifest must identify the proprietary VCS-versioned library and its exact Persistence RC.'
+        || fail 'Composer manifest must identify the proprietary VCS-versioned library and its Persistence Stable range.'
 }
 
 for format in git composer; do
@@ -98,26 +97,26 @@ jq --arg target "$target" --arg sha "$candidate" --arg archive "file://$work/com
 
 "${isolated[@]}" composer --working-dir="$consumer" --no-interaction --no-plugins --no-scripts \
     require --prefer-dist --no-progress \
-    "maatify/php-category:$consumer_category_constraint" "maatify/php-persistence:$persistence_version@RC"
+    "maatify/php-category:$consumer_category_constraint"
 "${isolated[@]}" composer --working-dir="$consumer" --no-interaction --no-plugins --no-scripts check-platform-reqs --no-dev
 
-jq -e --arg category "$consumer_category_constraint" --arg persistence "$persistence_version@RC" '
+jq -e --arg category "$consumer_category_constraint" '
     ."minimum-stability" == "stable"
-    and .require == { "maatify/php-category": $category, "maatify/php-persistence": $persistence }
+    and .require == { "maatify/php-category": $category }
 ' "$consumer/composer.json" >/dev/null \
-    || fail 'Clean Composer probe did not retain only the two scoped RC allowances.'
-jq -e --arg target "$target" --arg sha "$candidate" --arg persistence "v$persistence_version" \
-    --arg persistence_ref "$persistence_reference" '
+    || fail 'Clean Composer probe did not retain only the scoped Category allowance.'
+jq -e --arg target "$target" --arg sha "$candidate" '
     .packages as $packages
     | [$packages[] | select(
         (.name == "maatify/php-category" and .version == $target
             and ."installation-source" == "dist" and .dist.type == "tar" and .dist.reference == $sha)
-        or (.name == "maatify/php-persistence" and .version == $persistence
-            and ."installation-source" == "dist" and .dist.reference == $persistence_ref)
+        or (.name == "maatify/php-persistence" and (.version | test("^v?1\\.[0-9]+\\.[0-9]+$"))
+            and ."installation-source" == "dist" and (.dist.reference // "") != ""
+            and .dist.reference == .source.reference)
     ) | {name, version, "installation-source", dist}]
     | select(length == 2 and all($packages[]; .name != "maatify/persistence"))
 ' "$consumer/vendor/composer/installed.json" \
-    || fail 'Candidate or Persistence dist identity differs from the approved version and reference.'
+    || fail 'Candidate or Persistence dist identity differs from the candidate or the published Stable Major 1 line.'
 diff -qr "$work/composer" "$consumer/vendor/maatify/php-category"
 (
     cd "$consumer"

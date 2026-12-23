@@ -909,13 +909,21 @@ as values, but does not own timezone policy; the Host provides the Clock and its
 timezone.
 
 Display-order creation and mutations consume the published
-`maatify/php-persistence 1.0.0-rc.1` Ordering API, including nullable root
+`maatify/php-persistence:^1.0` Ordering API, including nullable root
 scopes and atomic `updated_at` mutation. Creation retains the existing scope
 lock and delegates allocation to the shared current-read allocator inside the
 application transaction. A direct adapter invocation outside a transaction can
 still use the plain read. Concurrent direct writes require caller-side
 serialization. The shared Ordering manager uses an operation-local savepoint
 for reorder writes inside a Host-owned transaction.
+
+Shared Ordering failures keep their Persistence exception types. Position
+allocation inside a transaction raises
+`Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException` with
+`TAIL_READ_LIMIT_EXCEEDED` metadata when the scope tail does not stabilize
+within 64 locking reads. A reorder whose rollback or savepoint release cannot be
+confirmed also throws. In both cases the Host still decides how its own
+transaction ends.
 
 Default assignment and clearing use the same shared transaction runner and PDO
 instance. The write adapter locks every row in the target generated exact
@@ -944,9 +952,10 @@ appropriate `CategoryPersistenceException` hierarchy.
 The package is `maatify/php-category`, type `library`, under the
 `Maatify\Category\` PSR-4 namespace. Its direct runtime requirements are PHP
 `>=8.4.27 <8.5 || >=8.5.12 <9.0`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
-`ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:1.0.0-rc.1`,
-and `maatify/shared-common:^1.0`. These requirements describe the `v1.0.0-rc.2`
-artifact.
+`ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:^1.0`,
+and `maatify/shared-common:^1.0`. These requirements describe the unreleased
+`main` branch. The published `v1.0.0-rc.2` artifact differs only in its exact
+`maatify/php-persistence:1.0.0-rc.1` requirement.
 The [previously published Category RC.1](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.1)
 retains the PHP constraint and Persistence dependency recorded at its tag.
 The compatibility matrix covers Stable PHP 8.4 and 8.5. Later PHP 8 minors
