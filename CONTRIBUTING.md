@@ -54,7 +54,7 @@ Stable release of the expected minor. The boundary probe reads `require.php` and
 uses Composer to check the 8.4.0 minimum, each later PHP 8 minor through 8.7, and
 rejection outside the range. Unsetting `platform.php` lets Composer resolve the
 newest dependencies for the running PHP version instead of PHP 8.4.0. See
-[release qualification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md#prepared-rc2-verification)
+[release qualification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md#prepared-release-verification)
 for the checks required when a forward-eligible PHP minor reaches Stable.
 
 `composer check:style` checks package-owned PHP with the PHP CS Fixer rule set in

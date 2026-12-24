@@ -18,30 +18,55 @@ each passing comparison and exits nonzero if a file is missing, additional,
 or different. Record the SHA, both command results, and the CI run alongside
 release qualification evidence.
 
-## Prepared RC.2 verification
+## Historical RC.2 verification
 
-Run the structural comparison, pre-publication presentation checks, and clean
-Composer installation probe against the immutable RC.2 release commit. The
-tag preserves the qualified candidate content and its undated CHANGELOG entry.
-Run the command from a checkout of the `v1.0.0-rc.2` tag. Its verifier checks the
-exact Persistence RC required by that release. The current verifier checks the
-Persistence Stable range for the next candidate.
+This check repeats the structural comparison, the pre-publication presentation
+checks, and the clean Composer installation probe on the published RC.2 content. It
+is historical evidence and does not qualify a new release. RC.2 keeps its own
+verifier, which checks the exact Persistence RC required by that release.
+
+Use a new clone of the `v1.0.0-rc.2` tag without any other files, including ignored
+ones, and run the command from its root:
 
 ```bash
 (
-    set -eu
+    set -euo pipefail
+    unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+    unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_REPLACE_REF_BASE
+    export GIT_NO_REPLACE_OBJECTS=1
     candidate=077e5693aec227a1b2551f18f0cef0b2a4db4987
-    test "$(git rev-parse 'v1.0.0-rc.2^{commit}')" = "$candidate"
-    test "$(git rev-parse HEAD)" = "$candidate"
-    checkout_status=$(git status --porcelain=v1 --untracked-files=all)
-    test -z "$checkout_status"
+    test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+    test "$(git rev-parse --verify --quiet 'refs/tags/v1.0.0-rc.2^{commit}')" = "$candidate"
+    test "$(git rev-parse --verify 'HEAD^{commit}')" = "$candidate"
+    checkout_changes=$(git status --porcelain --untracked-files=all --ignored=matching)
+    test -z "$checkout_changes"
+
+    # Git status can hide a changed file, so compare every file with its committed content.
+    git ls-tree -r -z "$candidate" |
+        while IFS= read -r -d '' entry; do
+            metadata=${entry%%$'\t'*}
+            file=${entry#*$'\t'}
+            test -f "$file"
+            test ! -L "$file"
+            test "$(git hash-object --no-filters -- "$file")" = "${metadata##* }"
+            case "${metadata%% *}" in
+                100644) test ! -x "$file" ;;
+                100755) test -x "$file" ;;
+                *) exit 1 ;;
+            esac
+        done
+
     bash scripts/ci/check-package-archives.sh "$candidate" --release-candidate 1.0.0-rc.2
 )
 ```
 
-The command stops before the check when the tag or the checkout is not the exact
-release commit, when the checkout has local changes or untracked files, or when
-Git cannot read the checkout state.
+The verifier runs only when the tag, the checked-out commit, and the content and
+executable state of every file match the qualified commit. Any other local file, or
+a Git error, also stops the command.
+
+The exact RC.2 `main` SHA passed Full Applicable CI, both archive checks, and review
+of the release presentation and Composer requirements.
+[RC.2 qualification evidence in PR #71](https://github.com/Maatify-ltd/php-category/pull/71#issuecomment-6901230691).
 
 ## Prepared release verification
 
@@ -74,9 +99,7 @@ does not replace the Lead review.
 | `RP-CL-SEMANTIC` | — | Required |
 
 The qualification probe inspects the local Category TAR through synthetic
-Composer metadata and resolves Persistence from its published distribution. The exact RC.2 `main` SHA passed Full Applicable CI, both archive
-checks, and review of the release presentation and Composer requirements.
-[RC.2 qualification evidence in PR #71](https://github.com/Maatify-ltd/php-category/pull/71#issuecomment-6901230691).
+Composer metadata and resolves Persistence from its published distribution.
 
 The current CI matrix verifies Stable PHP 8.4, 8.5, and 8.6. Before qualifying a
 release that admits a later PHP 8 minor that has reached Stable, add that minor
