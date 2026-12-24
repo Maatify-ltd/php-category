@@ -28,6 +28,11 @@
 المتحرك. عند تنفيذ Adoption أو Upgrade أو Manifest Validation، أعد التحقق من
 الـProfile manifests المحلية والـ exact commit المطلوب وفق Adoption Standard.
 
+ابدأ بالـSkill المثبتة
+[`maatify-standards-context-lifecycle`](.agents/skills/maatify-standards-context-lifecycle/SKILL.md)،
+ثم استخدم الـSkills المسجلة في الـManifest التي تناسب الدور ونوع العمل. توجّه
+الـSkills إلى المعايير المثبتة ولا تملك قواعد مستقلة.
+
 لا تُعد نسخ مجلد `standards/` كاملًا، ولا تنشئ مصدرًا موازيًا للقواعد داخل
 المشروع. لا تُعدّل الملفات المنسوخة من المعايير أثناء بناء المكتبة؛ أي ترقية
 لها تغيير مستقل ومراجعة مستقلة. لا توجد `AGENTS.md` تابعة داخل نسخة المعايير؛
