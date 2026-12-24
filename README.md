@@ -11,18 +11,14 @@
 **Package Status**
 
 [![Status](https://img.shields.io/badge/Status-Release%20Candidate-blue)](CHANGELOG.md)
-[![Version](https://img.shields.io/badge/Version-v1.0.0--rc.2-blue)](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.2)
+[![Version](https://img.shields.io/badge/Version-v1.0.0--rc.3-blue)](CHANGELOG.md#100-rc3)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-2F9E44.svg)](CONTRIBUTING.md#local-verification)
 
 **Ecosystem / Adoption**
 
-[![Packagist](https://img.shields.io/badge/Registry-Packagist-orange)](https://packagist.org/packages/maatify/php-category)
-[![Monthly Downloads](https://img.shields.io/packagist/dm/maatify/php-category?label=Monthly%20Downloads)](https://packagist.org/packages/maatify/php-category/stats)
-[![Total Downloads](https://img.shields.io/packagist/dt/maatify/php-category?label=Total%20Downloads)](https://packagist.org/packages/maatify/php-category/stats)
 [![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
-[![Install](https://img.shields.io/badge/Install-1.0.0--rc.2-blue)](#installation)
 
 **Documentation**
 
@@ -36,7 +32,10 @@
 Framework-neutral PHP contracts and MySQL storage for hierarchical categories,
 content, extensible fields, image roles, and assignments to Host-owned media.
 
-**Current published release candidate** · [v1.0.0-rc.2 on Packagist](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.2)
+**Release artifact target** · `v1.0.0-rc.3`
+
+**Publication state at preparation** · RC.3 was unpublished. The previously
+published candidate was [RC.2](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.2).
 
 </div>
 
@@ -56,41 +55,39 @@ APIs for managing a Category tree and its related content.
 
 ## Requirements
 
-The unreleased `main` branch admits PHP `^8.4`, and its CI covers Stable PHP
-8.4, 8.5, and 8.6. Later PHP 8 minors have forward Composer eligibility and
-require separate Stable verification before support is claimed. Published RC.2
-admits PHP `>=8.4.27 <8.5 || >=8.5.12 <9.0`.
+Composer admits PHP `^8.4`. The CI compatibility matrix covers Stable PHP 8.4,
+8.5, and 8.6. Later PHP 8 minors have forward Composer eligibility and require
+separate Stable verification before support is claimed.
 
 The package requires `ext-ctype`, `ext-mbstring`, `ext-pdo`, and
 `ext-pdo_mysql`. It uses MySQL 8.0.16+ with InnoDB and enforced `CHECK`
 constraints. Runtime dependencies are `maatify/exceptions`,
-`maatify/shared-common`, and `maatify/php-persistence`. Published RC.2 requires
-the exact Persistence `1.0.0-rc.1` trial. The unreleased `main` branch requires
-`maatify/php-persistence:^1.1`. See [composer.json](composer.json)
+`maatify/shared-common`, and `maatify/php-persistence:^1.1`. See [composer.json](composer.json)
 for the declared constraints and [local verification](CONTRIBUTING.md#local-verification)
 for the Composer and runtime checks.
 
 ## Installation
 
-Install the published RC.2 from Packagist in your Composer project. Keep
-`minimum-stability: stable` and explicitly allow the exact Persistence release
-candidate required by Category.
+After RC.3 is published on Packagist, run this command from your Composer
+project. The exact version selects the release candidate, so keep
+`minimum-stability: stable`.
 
 ```bash
-composer require maatify/php-category:1.0.0-rc.2 maatify/php-persistence:1.0.0-rc.1@RC
+composer require maatify/php-category:1.0.0-rc.3
 ```
 
-For the previously published RC.1, use its
-[tag documentation](https://github.com/Maatify-ltd/php-category/tree/v1.0.0-rc.1)
-and [MIT license](https://github.com/Maatify-ltd/php-category/blob/v1.0.0-rc.1/LICENSE).
-That artifact has different PHP and Persistence requirements.
+To upgrade an RC.2 installation, follow the
+[Composer steps](docs/guides/NAMESPACE_MIGRATION.md#update-the-composer-requirements).
+The command above alone fails while the Persistence RC requirement remains.
+
+For the previously published RC.2, use its
+[tag documentation](https://github.com/Maatify-ltd/php-category/tree/v1.0.0-rc.2).
+That artifact has different PHP and Persistence requirements and class names.
 
 ## Quick Usage
 
 Install the [Category schema](schema/README.md) in the Host database. Pass the
-Host's PDO and clock to the factory. This example uses the class names of the
-unreleased `main` branch. For RC.2, follow its
-[tag documentation](https://github.com/Maatify-ltd/php-category/tree/v1.0.0-rc.2):
+Host's PDO and clock to the factory:
 
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
@@ -152,7 +149,7 @@ for support status.
 
 ## License
 
-The RC.2 artifact is proprietary to Maatify Ltd. Obtain written authorization
+The RC.3 artifact is proprietary to Maatify Ltd. Obtain written authorization
 before use by requesting a free license from
 [support@maatify.dev](mailto:support@maatify.dev). Include your organization
 name, if applicable, and an email address for the person who should receive
