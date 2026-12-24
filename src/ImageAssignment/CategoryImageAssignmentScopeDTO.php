@@ -12,11 +12,15 @@ final readonly class CategoryImageAssignmentScopeDTO implements \JsonSerializabl
 {
     public ?int $roleId;
 
-    /** Builds an exact scope from bounded nullable language and platform values and an optional positive Role identity. */
+    /**
+     * Builds an exact scope from bounded nullable language and platform values and an optional positive Role identity.
+     *
+     * @param int|string|null $roleId
+     */
     public function __construct(
         public ?string $languageCode = null,
         public ?string $platform = null,
-        int|string|null $roleId = null,
+        mixed $roleId = null,
     ) {
         if ($languageCode !== null && trim($languageCode) === '') {
             throw CategoryInvalidArgumentException::emptyField('languageCode');

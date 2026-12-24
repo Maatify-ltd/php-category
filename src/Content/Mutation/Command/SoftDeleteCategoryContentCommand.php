@@ -11,7 +11,8 @@ final readonly class SoftDeleteCategoryContentCommand implements \JsonSerializab
 {
     public int $contentId;
 
-    public function __construct(int|string $contentId)
+    /** @param int|string $contentId */
+    public function __construct(mixed $contentId)
     {
         $this->contentId = (new CategoryIdDTO($contentId, 'contentId'))->value;
     }

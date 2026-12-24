@@ -49,10 +49,8 @@ final class PdoCategoryRestoredPosition
         if ($scope !== null && !is_int($scope) && !is_string($scope)) {
             throw CategoryPersistenceException::unexpectedColumnType($config->scopeColumn ?? 'scope');
         }
-        $storedOrder = $row[1] ?? null;
-        if (!is_int($storedOrder) && !(is_string($storedOrder) && ctype_digit($storedOrder))) {
-            throw CategoryPersistenceException::unexpectedColumnType($config->orderColumn);
-        }
+        $storedOrder = PdoStorageInteger::parse($row[1] ?? null)
+            ?? throw CategoryPersistenceException::invalidStorageValue($config->orderColumn);
 
         $scopeLock = $pdo->prepare(
             "SELECT {$config->quotedIdColumn()} FROM {$table} WHERE {$scopeColumn} <=> :scope FOR UPDATE",
@@ -65,11 +63,11 @@ final class PdoCategoryRestoredPosition
             "SELECT 1 FROM {$table} WHERE {$scopeColumn} <=> :scope "
             . "AND {$deletedAtColumn} IS NULL AND {$orderColumn} = :position LIMIT 1 FOR UPDATE",
         );
-        $holder->execute(['scope' => $scope, 'position' => (int) $storedOrder]);
+        $holder->execute(['scope' => $scope, 'position' => $storedOrder]);
         $isFree = $holder->fetchColumn() === false;
         $holder->closeCursor();
         if ($isFree) {
-            return (int) $storedOrder;
+            return $storedOrder;
         }
 
         return $pdo->inTransaction()

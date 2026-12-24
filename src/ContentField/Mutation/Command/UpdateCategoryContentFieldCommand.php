@@ -12,8 +12,9 @@ final readonly class UpdateCategoryContentFieldCommand implements \JsonSerializa
 {
     public int $fieldId;
 
+    /** @param int|string $fieldId */
     public function __construct(
-        int|string $fieldId,
+        mixed $fieldId,
         public CategoryContentFieldFormatEnum $format,
         public string $value,
     ) {

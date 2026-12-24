@@ -13,8 +13,13 @@ final readonly class MoveCategoryCommand implements \JsonSerializable
     public int $categoryId;
     public ?int $parentId;
 
-    /** A null parent selects the root. A Category identity cannot also be the proposed parent. */
-    public function __construct(int|string $categoryId, int|string|null $parentId)
+    /**
+     * A null parent selects the root. A Category identity cannot also be the proposed parent.
+     *
+     * @param int|string $categoryId
+     * @param int|string|null $parentId
+     */
+    public function __construct(mixed $categoryId, mixed $parentId)
     {
         $normalizedCategoryId = (new CategoryIdDTO($categoryId, 'categoryId'))->value;
         $normalizedParentId = $parentId === null

@@ -13,7 +13,8 @@ final readonly class UpdateCategoryStatusCommand implements \JsonSerializable
     public int $categoryId;
     public CategoryStatusEnum $status;
 
-    public function __construct(int|string $categoryId, CategoryStatusEnum $status)
+    /** @param int|string $categoryId */
+    public function __construct(mixed $categoryId, CategoryStatusEnum $status)
     {
         $this->categoryId = (new CategoryIdDTO($categoryId, 'categoryId'))->value;
         $this->status = $status;

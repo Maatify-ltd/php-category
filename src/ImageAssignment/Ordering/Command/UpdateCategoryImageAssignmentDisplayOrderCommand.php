@@ -13,7 +13,8 @@ final readonly class UpdateCategoryImageAssignmentDisplayOrderCommand implements
     public int $assignmentId;
     public int $displayOrder;
 
-    public function __construct(int|string $assignmentId, int $displayOrder)
+    /** @param int|string $assignmentId */
+    public function __construct(mixed $assignmentId, int $displayOrder)
     {
         if ($displayOrder < 1) {
             throw CategoryInvalidArgumentException::invalidDisplayOrder($displayOrder);

@@ -36,6 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Breaking:** The Category, Content Field, and Image Assignment mutation query
   reader ports each gain a lookup method used by restoration. Custom
   implementations must add it.
+- **Breaking:** Command and DTO inputs that accept an integer or string identity
+  now reject every other type with `CategoryInvalidArgumentException`. Methods
+  that declare an `int` identity, such as reads, are unchanged.
+  Callers without strict types previously had such values converted to an ID,
+  and callers with strict types received a `TypeError`.
+- **Breaking:** The `updateDisplayOrder()` method of the command repository ports
+  returns `false` only for a missing or deleted row. Custom implementations must
+  throw when an existing row's position could not be written.
+- Document that the Host PDO must use `PDO::ERRMODE_EXCEPTION`.
 - Category Content uses the language identity already used by Image Assignments
   and Content Fields. Existing installations must follow the
   [Content schema upgrade](schema/README.md#upgrade-an-existing-category-content-schema).
@@ -49,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   snapshot instead of throwing `CategoryImageRoleNotFoundException`.
 - Localized Content whose language has no collation weight no longer conflicts
   with unlocalized Content.
+- Stored or generated integers that are malformed or exceed the PHP integer
+  range now throw `CategoryPersistenceException`. They were previously converted
+  to another number, so a create could return the wrong ID.
+- A reorder whose position was not written now throws
+  `CategoryPersistenceException` instead of reporting the existing row as missing.
 
 ## [1.0.0-rc.2] - 2026-11-15
 

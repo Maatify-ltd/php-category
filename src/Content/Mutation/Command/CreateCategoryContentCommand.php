@@ -15,8 +15,9 @@ final readonly class CreateCategoryContentCommand implements \JsonSerializable
     public string $name;
     public ?string $description;
 
+    /** @param int|string $categoryId */
     public function __construct(
-        int|string $categoryId,
+        mixed $categoryId,
         ?string $languageCode,
         string $name,
         ?string $description,

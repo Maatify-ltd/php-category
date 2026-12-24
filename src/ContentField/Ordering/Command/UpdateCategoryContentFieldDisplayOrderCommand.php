@@ -12,7 +12,8 @@ final readonly class UpdateCategoryContentFieldDisplayOrderCommand implements \J
 {
     public int $fieldId;
 
-    public function __construct(int|string $fieldId, public int $displayOrder)
+    /** @param int|string $fieldId */
+    public function __construct(mixed $fieldId, public int $displayOrder)
     {
         if ($displayOrder < 1) {
             throw CategoryInvalidArgumentException::invalidDisplayOrder($displayOrder);

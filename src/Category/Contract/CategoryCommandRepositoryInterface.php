@@ -43,6 +43,10 @@ interface CategoryCommandRepositoryInterface
     /** Writes the status for a non-deleted row. An unchanged row still counts as success. */
     public function updateStatus(UpdateCategoryStatusCommand $command, DateTimeImmutable $occurredAt): bool;
 
-    /** Moves the row within its current ordering scope. Returns false when the row cannot be repositioned. */
+    /**
+     * Moves the row within its current ordering scope. An unchanged position still counts as success.
+     * Returns false only when there is no matching non-deleted row. An implementation must throw when
+     * the row exists but its position could not be written.
+     */
     public function updateDisplayOrder(UpdateCategoryDisplayOrderCommand $command, DateTimeImmutable $occurredAt): bool;
 }

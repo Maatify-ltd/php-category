@@ -284,10 +284,6 @@ final readonly class PdoCategoryManagementReadQuery extends PdoReadQuerySupport 
         if (!is_string($status)) {
             throw CategoryPersistenceException::unexpectedColumnType('status');
         }
-        $parentId = $row['parent_id'] ?? null;
-        if ($parentId !== null && !is_int($parentId) && !is_string($parentId)) {
-            throw CategoryPersistenceException::unexpectedColumnType('parent_id');
-        }
         try {
             $categoryStatus = CategoryStatusEnum::from($status);
         } catch (\ValueError $exception) {
@@ -296,7 +292,7 @@ final readonly class PdoCategoryManagementReadQuery extends PdoReadQuerySupport 
 
         return new CategoryDTO(
             id: $this->integerValue($row, 'id'),
-            parentId: $parentId === null ? null : (int) $parentId,
+            parentId: $this->nullableIntegerValue($row, 'parent_id'),
             code: $this->stringValue($row, 'code'),
             status: $categoryStatus,
             displayOrder: $this->integerValue($row, 'display_order'),

@@ -18,7 +18,11 @@ interface CategoryImageAssignmentCommandRepositoryInterface
     /** Inserts a record using the supplied mutation time and returns its generated identity. */
     public function create(CreateCategoryImageAssignmentCommand $command, DateTimeImmutable $occurredAt): int;
 
-    /** Moves the row within its current ordering scope. Returns false when the row cannot be repositioned. */
+    /**
+     * Moves the row within its current ordering scope. An unchanged position still counts as success.
+     * Returns false only when there is no matching non-deleted row. An implementation must throw when
+     * the row exists but its position could not be written.
+     */
     public function updateDisplayOrder(
         UpdateCategoryImageAssignmentDisplayOrderCommand $command,
         DateTimeImmutable $occurredAt,

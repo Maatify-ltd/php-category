@@ -41,7 +41,7 @@ the Host's deployment process before calling the factory.
 
 The Host supplies:
 
-- a configured `PDO` connected to the package schema;
+- a `PDO` connected to the package schema that uses `PDO::ERRMODE_EXCEPTION`;
 - a `Maatify\SharedCommon\Contracts\ClockInterface` implementation;
 - semantic language validation and locale/fallback policy;
 - permissions, transaction boundaries, HTTP, and presentation;

@@ -20,9 +20,10 @@ final readonly class CreateCategoryCommand implements \JsonSerializable
     public ?int $parentId;
     public CategoryStatusEnum $status;
 
+    /** @param int|string|null $parentId */
     public function __construct(
         string $code,
-        int|string|null $parentId = null,
+        mixed $parentId = null,
         CategoryStatusEnum $status = CategoryStatusEnum::ACTIVE,
     ) {
         if (trim($code) === '') {

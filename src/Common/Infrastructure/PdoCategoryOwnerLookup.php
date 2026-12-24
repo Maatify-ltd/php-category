@@ -55,10 +55,8 @@ final readonly class PdoCategoryOwnerLookup
         if ($value === null || $value === false) {
             return $value;
         }
-        if (!is_int($value) && !ctype_digit($value)) {
-            throw CategoryPersistenceException::unexpectedColumnType($this->ownerColumn);
-        }
 
-        return (int) $value;
+        return PdoStorageInteger::parse($value)
+            ?? throw CategoryPersistenceException::invalidStorageValue($this->ownerColumn);
     }
 }

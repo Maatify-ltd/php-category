@@ -223,7 +223,9 @@ atomic update. No generic or string-based field update exists.
 - `Maatify\Category\Factory\CategoryFactory::create(PDO $pdo, ClockInterface $clock):
   CategoryFacadeInterface` is the framework-neutral host-wiring entry point.
   It builds all PDO adapters, one shared transaction runner, and one shared
-  ordering manager around the supplied primitives.
+  ordering manager around the supplied primitives. The Host PDO must use
+  `PDO::ERRMODE_EXCEPTION`. The package does not check or change this mode, and
+  its error contract does not cover the silent or warning modes.
 - `CategoryFactory::forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup)`
   returns the same facade with an optional lazy lookup. Image Assignment defaults
   use it to discover their scope. Restoring a Category, Content Field, or Image
@@ -337,6 +339,17 @@ UpdateCategoryContentFieldDisplayOrderCommand(string|int $fieldId,
 SoftDeleteCategoryContentFieldCommand(string|int $fieldId)
 RestoreCategoryContentFieldCommand(string|int $fieldId)
 ```
+
+A `string|int` identity accepts a positive integer or its canonical decimal
+string. The PHP parameter itself is declared `mixed`, so the package also
+rejects booleans, floats, and other types when the calling file does not use
+strict types. Every rejected identity throws `CategoryInvalidArgumentException`.
+The same rule applies to `CategoryIdDTO`, `CategoryImageAssignmentScopeDTO`,
+and `CategoryImageAssignmentRoleFilterDTO::forRole()`.
+
+Methods that declare an `int` identity, such as the read methods, do not give
+this guarantee. When the calling file does not use strict types, PHP can convert
+a boolean or a float to an integer before the package receives it.
 
 Commands are `final readonly` and implement `JsonSerializable`. Category code,
 content `categoryId`, and content `languageCode` are not mutable through
@@ -992,6 +1005,15 @@ failures are translated into the relevant package-owned `AlreadyExistsException`
 other database failures that are not explicitly classified may propagate as
 `PDOException`. Package-owned storage/hydration validation failures use the
 appropriate `CategoryPersistenceException` hierarchy.
+
+Stored and generated integers are checked before use. A malformed value, or a
+`BIGINT UNSIGNED` key above `PHP_INT_MAX`, throws `CategoryPersistenceException`
+instead of becoming another identity.
+
+A command repository's `updateDisplayOrder()` returns `false` only when no
+non-deleted row matches, which the service reports as the relevant `NotFound`
+exception. A row that exists but whose position was not written throws
+`CategoryPersistenceException`.
 
 ## Composer and platform contract
 
