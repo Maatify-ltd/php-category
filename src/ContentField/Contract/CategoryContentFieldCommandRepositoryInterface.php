@@ -20,7 +20,11 @@ interface CategoryContentFieldCommandRepositoryInterface
     /** Writes the mutable data for a non-deleted row. An unchanged row still counts as success. */
     public function update(UpdateCategoryContentFieldCommand $command, DateTimeImmutable $occurredAt): bool;
 
-    /** Moves the row within its current ordering scope. Returns false when the row cannot be repositioned. */
+    /**
+     * Moves the row within its current ordering scope. An unchanged position still counts as success.
+     * Returns false only when there is no matching non-deleted row. An implementation must throw when
+     * the row exists but its position could not be written.
+     */
     public function updateDisplayOrder(
         UpdateCategoryContentFieldDisplayOrderCommand $command,
         DateTimeImmutable $occurredAt,

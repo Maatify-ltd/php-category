@@ -15,6 +15,7 @@ use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
 use Maatify\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
 use Maatify\Category\Common\Infrastructure\PdoCategoryRestoredPosition;
+use Maatify\Category\Common\Infrastructure\PdoStorageInteger;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use PDO;
@@ -59,12 +60,12 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
             throw $exception;
         }
 
-        $id = $this->pdo->lastInsertId();
-        if ($id === false || !ctype_digit($id) || (int) $id < 1) {
+        $id = PdoStorageInteger::parse($this->pdo->lastInsertId());
+        if ($id === null || $id < 1) {
             throw CategoryPersistenceException::invalidAutoIncrementIdentity();
         }
 
-        return (int) $id;
+        return $id;
     }
 
     /** {@inheritDoc} */
@@ -177,6 +178,9 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
             $command->displayOrder,
             $this->formatTimestamp($occurredAt),
         );
+        if (!$moved && $this->activeParentId($command->categoryId) !== false) {
+            throw CategoryPersistenceException::queryFailed('Category display order');
+        }
 
         return $moved;
     }
@@ -211,7 +215,9 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
         if ($value === null) {
             return null;
         }
-        return (int) $value;
+
+        return PdoStorageInteger::parse($value)
+            ?? throw CategoryPersistenceException::invalidStorageValue('parent_id');
     }
 
     /** Locks the sibling scope and returns the position after its last non-deleted row. */

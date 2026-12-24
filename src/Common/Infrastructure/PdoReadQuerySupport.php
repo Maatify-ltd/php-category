@@ -32,7 +32,7 @@ abstract readonly class PdoReadQuerySupport
     }
 
     /**
-     * Reads the integer value of a column returned by PDO as an integer or string.
+     * Reads a non-negative integer column that PDO returns as an integer or string.
      *
      * @param array<string, mixed> $row
      */
@@ -43,7 +43,7 @@ abstract readonly class PdoReadQuerySupport
             throw CategoryPersistenceException::unexpectedColumnType($column);
         }
 
-        return (int) $value;
+        return PdoStorageInteger::parse($value) ?? throw CategoryPersistenceException::invalidStorageValue($column);
     }
 
     /**
@@ -77,7 +77,7 @@ abstract readonly class PdoReadQuerySupport
     }
 
     /**
-     * Returns null for null or absent columns and converts integer or string values.
+     * Returns null for null or absent columns and reads other values as a non-negative integer.
      *
      * @param array<string, mixed> $row
      */
@@ -91,7 +91,7 @@ abstract readonly class PdoReadQuerySupport
             throw CategoryPersistenceException::unexpectedColumnType($column);
         }
 
-        return (int) $value;
+        return PdoStorageInteger::parse($value) ?? throw CategoryPersistenceException::invalidStorageValue($column);
     }
 
     /**

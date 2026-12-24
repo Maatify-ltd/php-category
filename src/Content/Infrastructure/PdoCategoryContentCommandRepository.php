@@ -11,6 +11,7 @@ use Maatify\Category\Content\Mutation\Command\RestoreCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentCommand;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
+use Maatify\Category\Common\Infrastructure\PdoStorageInteger;
 use Maatify\Category\Content\Mutation\Exception\CategoryContentAlreadyExistsException;
 use PDO;
 use PDOException;
@@ -55,12 +56,12 @@ final readonly class PdoCategoryContentCommandRepository implements CategoryCont
             throw $exception;
         }
 
-        $id = $this->pdo->lastInsertId();
-        if ($id === false || !ctype_digit($id) || (int) $id < 1) {
+        $id = PdoStorageInteger::parse($this->pdo->lastInsertId());
+        if ($id === null || $id < 1) {
             throw CategoryPersistenceException::invalidContentAutoIncrementIdentity();
         }
 
-        return (int) $id;
+        return $id;
     }
 
     /** {@inheritDoc} */

@@ -13,7 +13,8 @@ final readonly class UpdateCategoryDisplayOrderCommand implements \JsonSerializa
     public int $categoryId;
     public int $displayOrder;
 
-    public function __construct(int|string $categoryId, int $displayOrder)
+    /** @param int|string $categoryId */
+    public function __construct(mixed $categoryId, int $displayOrder)
     {
         if ($displayOrder < 1) {
             throw CategoryInvalidArgumentException::invalidDisplayOrder($displayOrder);

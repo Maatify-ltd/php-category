@@ -17,6 +17,7 @@ use Maatify\Category\ImageAssignment\Assignment\Exception\CategoryImageAssignmen
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
 use Maatify\Category\Common\Infrastructure\PdoCategoryOrderingScope;
 use Maatify\Category\Common\Infrastructure\PdoCategoryRestoredPosition;
+use Maatify\Category\Common\Infrastructure\PdoStorageInteger;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use PDO;
@@ -87,12 +88,12 @@ final readonly class PdoCategoryImageAssignmentCommandRepository implements Cate
             throw $exception;
         }
 
-        $id = $this->pdo->lastInsertId();
-        if ($id === false || !ctype_digit($id) || (int) $id < 1) {
+        $id = PdoStorageInteger::parse($this->pdo->lastInsertId());
+        if ($id === null || $id < 1) {
             throw CategoryPersistenceException::invalidImageAssignmentAutoIncrementIdentity();
         }
 
-        return (int) $id;
+        return $id;
     }
 
     /** {@inheritDoc} */
@@ -105,7 +106,7 @@ final readonly class PdoCategoryImageAssignmentCommandRepository implements Cate
             return false;
         }
 
-        return $this->orderingManager->moveWithinScope(
+        $moved = $this->orderingManager->moveWithinScope(
             $this->pdo,
             $this->orderingConfig(),
             $orderingScope,
@@ -113,6 +114,11 @@ final readonly class PdoCategoryImageAssignmentCommandRepository implements Cate
             $command->displayOrder,
             $this->formatTimestamp($occurredAt),
         );
+        if (!$moved && $this->readActiveOrderingScope($this->pdo, $command->assignmentId, $this->pdo->inTransaction()) !== false) {
+            throw CategoryPersistenceException::queryFailed('Category Image Assignment display order');
+        }
+
+        return $moved;
     }
 
     /** {@inheritDoc} */

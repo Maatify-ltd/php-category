@@ -13,7 +13,8 @@ final readonly class UpdateCategoryImageRoleStatusCommand implements \JsonSerial
     public int $roleId;
     public CategoryImageRoleStatusEnum $status;
 
-    public function __construct(int|string $roleId, CategoryImageRoleStatusEnum $status)
+    /** @param int|string $roleId */
+    public function __construct(mixed $roleId, CategoryImageRoleStatusEnum $status)
     {
         $this->roleId = (new CategoryIdDTO($roleId, 'roleId'))->value;
         $this->status = $status;

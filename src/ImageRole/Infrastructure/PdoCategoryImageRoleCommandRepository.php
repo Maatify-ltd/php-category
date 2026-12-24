@@ -12,6 +12,7 @@ use Maatify\Category\ImageRole\Lifecycle\Command\UpdateCategoryImageRoleStatusCo
 use Maatify\Category\ImageRole\Contract\CategoryImageRoleCommandRepositoryInterface;
 use Maatify\Category\ImageRole\Lifecycle\Exception\CategoryImageRoleAlreadyExistsException;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
+use Maatify\Category\Common\Infrastructure\PdoStorageInteger;
 use PDO;
 use PDOException;
 
@@ -47,12 +48,12 @@ final readonly class PdoCategoryImageRoleCommandRepository implements CategoryIm
             throw $exception;
         }
 
-        $id = $this->pdo->lastInsertId();
-        if ($id === false || !ctype_digit($id) || (int) $id < 1) {
+        $id = PdoStorageInteger::parse($this->pdo->lastInsertId());
+        if ($id === null || $id < 1) {
             throw CategoryPersistenceException::invalidImageRoleAutoIncrementIdentity();
         }
 
-        return (int) $id;
+        return $id;
     }
 
     /** {@inheritDoc} */

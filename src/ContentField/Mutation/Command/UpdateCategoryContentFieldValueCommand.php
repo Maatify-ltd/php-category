@@ -16,7 +16,8 @@ final readonly class UpdateCategoryContentFieldValueCommand implements \JsonSeri
 {
     public int $fieldId;
 
-    public function __construct(int|string $fieldId, public string $value)
+    /** @param int|string $fieldId */
+    public function __construct(mixed $fieldId, public string $value)
     {
         $this->fieldId = (new CategoryIdDTO($fieldId, 'fieldId'))->value;
     }

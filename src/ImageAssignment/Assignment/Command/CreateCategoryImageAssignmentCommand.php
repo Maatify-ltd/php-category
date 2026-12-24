@@ -17,10 +17,15 @@ final readonly class CreateCategoryImageAssignmentCommand implements \JsonSerial
     public ?string $platform;
     public ?int $roleId;
 
-    /** Accepts a Host-owned Media Asset ID. An omitted scope selects null language, platform, and Role. */
+    /**
+     * Accepts a Host-owned Media Asset ID. An omitted scope selects null language, platform, and Role.
+     *
+     * @param int|string $categoryId
+     * @param int|string $mediaAssetId
+     */
     public function __construct(
-        int|string $categoryId,
-        int|string $mediaAssetId,
+        mixed $categoryId,
+        mixed $mediaAssetId,
         ?CategoryImageAssignmentScopeDTO $scope = null,
     ) {
         $this->categoryId = (new CategoryIdDTO($categoryId, 'categoryId'))->value;

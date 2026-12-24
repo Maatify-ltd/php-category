@@ -27,8 +27,12 @@ final readonly class CategoryImageAssignmentRoleFilterDTO implements \JsonSerial
         return new self(CategoryImageAssignmentRoleFilterModeEnum::EXACT_NULL, null);
     }
 
-    /** Matches one Role identified by a positive integer or an accepted decimal string. */
-    public static function forRole(int|string $roleId): self
+    /**
+     * Matches one Role identified by a positive integer or an accepted decimal string.
+     *
+     * @param int|string $roleId
+     */
+    public static function forRole(mixed $roleId): self
     {
         return new self(
             CategoryImageAssignmentRoleFilterModeEnum::CONCRETE,

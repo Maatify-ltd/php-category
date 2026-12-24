@@ -11,7 +11,8 @@ final readonly class RestoreCategoryImageAssignmentCommand implements \JsonSeria
 {
     public int $assignmentId;
 
-    public function __construct(int|string $assignmentId)
+    /** @param int|string $assignmentId */
+    public function __construct(mixed $assignmentId)
     {
         $this->assignmentId = (new CategoryIdDTO($assignmentId, 'assignmentId'))->value;
     }
