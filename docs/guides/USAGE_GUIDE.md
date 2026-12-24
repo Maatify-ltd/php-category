@@ -620,9 +620,11 @@ foreach ($page->data as $managedCategory) {
 ```
 
 `PageRequest` accepts `int|string|null` for `page` and `perPage`. The paginator
-normalizes invalid page input to `1`, clamps `perPage` to `1..100`, uses the
-API default for invalid sort input, and resets a page beyond the available
-range to page `1`. An empty result is represented by page `1`,
+normalizes invalid page input to `1`, clamps `perPage` to `1..100`, and resets a
+page beyond the available range to page `1`. A missing or unknown sort key
+selects the default key of the API. The direction is resolved separately: a
+missing or invalid direction selects `ASC`, and a valid direction also applies
+when the key is replaced. An empty result is represented by page `1`,
 `totalPages = 0`, and no navigation flags.
 
 Every `PageResultDTO` exposes:
@@ -684,22 +686,25 @@ Typical package-owned failures include:
   `CategoryImageRoleNotFoundException`, or
   `CategoryImageAssignmentNotFoundException` for their respective records.
 - `CategoryCodeAlreadyExistsException`,
-  `CategoryContentAlreadyExistsException`, and
-  `CategoryContentFieldAlreadyExistsException` for duplicate immutable
+  `CategoryContentAlreadyExistsException`,
+  `CategoryContentFieldAlreadyExistsException`,
+  `CategoryImageRoleAlreadyExistsException`, and
+  `CategoryImageAssignmentAlreadyExistsException` for duplicate immutable
   identities.
 - `CategoryCycleException` and
   `CategoryHasNonDeletedChildrenException` for hierarchy violations.
 - `CategoryImageRoleUnavailableException` when a new role-scoped assignment
   names an inactive or deleted Role.
-- `CategoryPersistenceException` for package-owned storage/hydration failures.
+- `CategoryPersistenceException` for a stored value that cannot be read as its
+  column type, and for other storage failures that the package detects.
 
 Repository adapters classify selected database failures. In particular,
 known duplicate-key failures are translated into the relevant package-owned
 `AlreadyExistsException`; other database failures that are not explicitly
-classified may propagate as `PDOException`. Package-owned storage and hydration
-validation failures use `CategoryPersistenceException`. The Host should map
-these outcomes to its own transport or UI policy without changing the package
-contracts.
+classified may propagate as `PDOException`. A stored value that is readable but
+breaks a rule of a package DTO, such as a blank Content name, throws
+`CategoryInvalidArgumentException`. The Host should map these outcomes to its
+own transport or UI policy without changing the package contracts.
 
 ## Transactions and the Host clock
 

@@ -1012,7 +1012,7 @@ ownership does not guarantee that the transaction or connection is still usable.
 A deadlock, for example, can end the whole Host transaction on the server. After
 any of these failures, the Host must check and resolve the state of both before
 reusing the PDO. If it cannot establish that state, it should discard the
-connection. The [Persistence Ordering contract](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#54-scopedorderingmanager)
+connection. The [Persistence Ordering contract](https://github.com/Maatify-ltd/php-persistence/blob/v1.1.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#54-scopedorderingmanager)
 defines the underlying behavior.
 
 Default assignment and clearing use the same shared transaction runner and PDO
@@ -1034,8 +1034,13 @@ local transaction implementation.
 Repository adapters classify selected database failures. Known duplicate-key
 failures are translated into the relevant package-owned `AlreadyExistsException`;
 other database failures that are not explicitly classified may propagate as
-`PDOException`. Package-owned storage/hydration validation failures use the
-appropriate `CategoryPersistenceException` hierarchy.
+`PDOException`.
+
+Invalid stored values fail in two ways. A value that cannot be read as its
+column type, such as an unknown status or a malformed timestamp, throws
+`CategoryPersistenceException`. A readable value that breaks a rule of a package
+DTO, such as a blank Content name or a position below 1, throws
+`CategoryInvalidArgumentException`.
 
 Stored and generated integers are checked before use. A malformed value, or a
 `BIGINT UNSIGNED` key above `PHP_INT_MAX`, throws `CategoryPersistenceException`
