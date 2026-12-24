@@ -78,10 +78,12 @@ reads the committed state, so commit your changes first. See
 CI runs each test once per job, as `composer test:unit` and
 `composer test:integration`. `composer test` runs both suites together.
 
-Every Integration test uses its own database session and starts only on an empty
-test database. After each test, the shared base class records open transactions,
-then ends the test's sessions and removes every table, view, trigger, routine, and
-event it left. Each cleanup step runs even if another one failed. Any residue or
+Every Integration test uses its own database session. It starts only on an empty
+test database and refuses any other without changing it. If an interrupted run left
+tables in your own test database, empty that database yourself. After each test,
+the shared base class records open transactions, ends the test's sessions, lists
+every table, view, trigger, routine, and event that the package schema does not
+own, and then removes everything the test created. Each cleanup step runs even if another one failed. Any residue or
 failed step fails the test. `CategoryIntegrationResidueTest` proves this with tests
 that leave residue on purpose.
 

@@ -14,14 +14,15 @@ use WeakReference;
 
 abstract class CategoryMySqlIntegrationTestCase extends TestCase
 {
-    private const PACKAGE_DROP_STATEMENTS = [
-        'DROP TRIGGER IF EXISTS `trg_maa_category_categories_parent_not_self_ai`',
-        'DROP TRIGGER IF EXISTS `trg_maa_category_categories_parent_not_self_bu`',
-        'DROP TABLE IF EXISTS `maa_category_category_content_fields`',
-        'DROP TABLE IF EXISTS `maa_category_category_image_assignments`',
-        'DROP TABLE IF EXISTS `maa_category_category_image_roles`',
-        'DROP TABLE IF EXISTS `maa_category_category_contents`',
-        'DROP TABLE IF EXISTS `maa_category_categories`',
+    /** The objects that installSchema() creates, in an order that allows dropping them. */
+    private const PACKAGE_OBJECTS = [
+        'TRIGGER trg_maa_category_categories_parent_not_self_ai',
+        'TRIGGER trg_maa_category_categories_parent_not_self_bu',
+        'TABLE maa_category_category_content_fields',
+        'TABLE maa_category_category_image_assignments',
+        'TABLE maa_category_category_image_roles',
+        'TABLE maa_category_category_contents',
+        'TABLE maa_category_categories',
     ];
 
     private ?PDO $connection = null;
@@ -36,7 +37,7 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
     {
         // Each test has its own session, so no session state reaches the next test.
         $this->connection = $this->newConnection();
-        $this->dropSchema();
+        // Nothing is dropped here, because objects found now do not belong to this test.
         $foreignObjects = $this->schemaObjects($this->connection());
         if ($foreignObjects !== []) {
             throw new RuntimeException(
@@ -48,8 +49,8 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
     }
 
     /**
-     * Records open transactions before the cleanup ends them, then removes everything
-     * the test left. Each step runs even if an earlier one failed, and every residue
+     * Records open transactions and residue before the cleanup hides them, then removes
+     * everything in the database. Each step runs even if an earlier one failed, and every residue
      * or failed step fails the test.
      */
     protected function tearDown(): void
@@ -72,16 +73,14 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
             foreach (array_keys($this->sessions) as $id) {
                 $this->attempt(fn() => $this->endSession($cleanup, $id), $problems);
             }
-            foreach (self::PACKAGE_DROP_STATEMENTS as $statement) {
-                $this->attempt(static fn() => $cleanup->exec($statement), $problems);
-            }
-            foreach ($this->attempt(fn(): array => $this->schemaObjects($cleanup), $problems) ?? [] as $object) {
+            // Dropping a table also drops its triggers, so residue is listed before any drop.
+            $objects = $this->attempt(fn(): array => $this->schemaObjects($cleanup), $problems) ?? [];
+            $residue = array_diff($objects, self::PACKAGE_OBJECTS);
+            foreach ($residue as $object) {
                 $problems[] = 'The test left ' . $object . '.';
-                [$type, $name] = explode(' ', $object, 2);
-                $this->attempt(
-                    static fn() => $cleanup->exec("DROP {$type} IF EXISTS `" . str_replace('`', '``', $name) . '`'),
-                    $problems,
-                );
+            }
+            foreach ([...self::PACKAGE_OBJECTS, ...$residue] as $object) {
+                $this->attempt(fn() => $this->dropObject($cleanup, $object), $problems);
             }
             foreach ($this->attempt(fn(): array => $this->schemaObjects($cleanup), $problems) ?? [] as $object) {
                 $problems[] = 'The cleanup could not remove ' . $object . '.';
@@ -258,8 +257,14 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
 
     protected function dropSchema(): void
     {
-        foreach (self::PACKAGE_DROP_STATEMENTS as $statement) {
-            $this->connection()->exec($statement);
+        foreach (self::PACKAGE_OBJECTS as $object) {
+            $this->dropObject($this->connection(), $object);
         }
+    }
+
+    private function dropObject(PDO $connection, string $object): void
+    {
+        [$type, $name] = explode(' ', $object, 2);
+        $connection->exec("DROP {$type} IF EXISTS `" . str_replace('`', '``', $name) . '`');
     }
 }

@@ -7,6 +7,7 @@ namespace Maatify\Category\Tests\Integration;
 use DOMDocument;
 use DOMElement;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
+use PDO;
 use PHPUnit\Framework\Attributes\TestWith;
 
 final class CategoryIntegrationResidueTest extends CategoryMySqlIntegrationTestCase
@@ -18,6 +19,7 @@ final class CategoryIntegrationResidueTest extends CategoryMySqlIntegrationTestC
         'testLeavesTableThatReferencesThePackage' => ['The test left TABLE residue_child.'],
         'testLeavesView' => ['The test left VIEW residue_view.'],
         'testLeavesTriggerOnItsOwnTable' => ['The test left TABLE residue_table.', 'The test left TRIGGER residue_trigger.'],
+        'testLeavesTriggerOnAPackageTable' => ['The test left TRIGGER residue_trigger.'],
         'testLeavesRoutines' => ['The test left FUNCTION residue_function.', 'The test left PROCEDURE residue_procedure.'],
         'testLeavesEvent' => ['The test left EVENT residue_event.'],
         'testLeavesMainTransactionOpen' => [self::OPEN],
@@ -57,19 +59,25 @@ final class CategoryIntegrationResidueTest extends CategoryMySqlIntegrationTestC
         self::assertSame([], $this->schemaObjects($this->connection()));
     }
 
-    public function testDatabaseThatIsNotEmptyIsRefusedAndLeftUntouched(): void
+    #[TestWith(['residue_seed'])]
+    #[TestWith(['maa_category_categories'])]
+    public function testDatabaseThatIsNotEmptyIsRefusedAndLeftUntouched(string $table): void
     {
         $this->dropSchema();
-        $this->connection()->exec('CREATE TABLE residue_seed (id INT)');
+        $this->connection()->exec("CREATE TABLE {$table} (id INT)");
+        $this->connection()->exec("INSERT INTO {$table} VALUES (7)");
         try {
             [$results] = $this->runResidueTests(2, '--filter', 'testClean');
             self::assertSame(['testCleanFirst', 'testCleanLast'], array_keys($results));
             foreach ($results as $failure) {
-                self::assertStringContainsString('must be empty before a test. Found: TABLE residue_seed', $failure);
+                self::assertStringContainsString('must be empty before a test. Found: TABLE ' . $table, $failure);
             }
-            self::assertSame(['TABLE residue_seed'], $this->schemaObjects($this->connection()));
+            self::assertSame(['TABLE ' . $table], $this->schemaObjects($this->connection()));
+            $rows = $this->connection()->query("SELECT id FROM {$table}");
+            self::assertNotFalse($rows);
+            self::assertSame([7], $rows->fetchAll(PDO::FETCH_COLUMN));
         } finally {
-            $this->connection()->exec('DROP TABLE residue_seed');
+            $this->connection()->exec("DROP TABLE IF EXISTS {$table}");
         }
     }
 

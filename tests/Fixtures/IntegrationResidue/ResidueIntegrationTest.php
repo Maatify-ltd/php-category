@@ -51,6 +51,11 @@ final class ResidueIntegrationTest extends CategoryMySqlIntegrationTestCase
         $this->create('TRIGGER residue_trigger BEFORE INSERT ON residue_table FOR EACH ROW SET NEW.id = 1');
     }
 
+    public function testLeavesTriggerOnAPackageTable(): void
+    {
+        $this->create('TRIGGER residue_trigger BEFORE INSERT ON maa_category_categories FOR EACH ROW SET NEW.code = NEW.code');
+    }
+
     public function testLeavesRoutines(): void
     {
         $this->create('PROCEDURE residue_procedure() SELECT 1');
