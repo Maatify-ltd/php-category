@@ -70,7 +70,7 @@ It exercises the five domain APIs and the consumer facade in one Host-owned tran
 | Exact-scope structured fields | [Content Fields](#content-fields) | Write JSON and read it in the same language and platform scope |
 | Image Roles | [Image Roles](#image-roles) | Create a Host-defined role and look it up by key |
 | Image Assignments and default selection | [Image Assignments](#image-assignments-and-the-external-media-workflow) | Assign an existing Media Asset ID, set a default, and read the exact scope |
-| Management pagination | [Management pagination](#management-pagination) | Page through the children of one parent with a code search and the shared page request |
+| Management pagination | [Pagination](#pagination) | Page through the children of one parent with a code search and the shared page request |
 | Host transaction and clock | [Transactions and the Host clock](#transactions-and-the-host-clock) | Pass a Host clock and roll back the example writes |
 
 ## Factory and facade
@@ -194,6 +194,26 @@ or descendant categories hidden by an inactive/deleted ancestor. The visible
 criteria only controls the bounded `maxResults` value (`1..100`); it cannot
 disable visibility rules.
 
+A list call returns at most 100 records and does not report whether more exist.
+Where a scope can grow beyond that, read pages instead:
+
+```php
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+
+$rootPage = $category->consumer()->categories()->paginateRootCategories(
+    new PageRequest(page: 1, perPage: 50),
+);
+$childPage = $category->consumer()->categories()->paginateChildren(
+    $categoryId,
+    new PageRequest(page: 1, perPage: 50),
+);
+```
+
+Pages apply the same visibility rules, and their totals count only visible
+records. `contents()`, `contentFields()`, and `images()` offer the same through
+`paginateVisibleForCategory()`. [Pagination](#pagination) describes the
+request and result.
+
 ### Management reads
 
 Management reads are separate and can explicitly select status and deleted
@@ -314,8 +334,9 @@ Supported formats are `TEXT`, `HTML`, and `JSON`:
 
 - `TEXT` is stored as text.
 - `HTML` is stored as text; the Host owns sanitization and rendering.
-- `JSON` must be syntactically valid JSON; the package does not apply a JSON
-  schema, semantic validation, or rendering.
+- `JSON` must be syntactically valid JSON that MySQL can store: at most 100
+  nested arrays and objects, and numbers within the double-precision range. The
+  package does not apply a JSON schema, semantic validation, or rendering.
 
 The Host owns the meaning of `fieldKey`, the supported language/platform values,
 and any presentation policy.
@@ -619,7 +640,7 @@ The management API also provides `paginateForManagement()`. It is the right
 choice for administrative tables or batch screens; UI/DataTables response
 mapping remains a Host responsibility.
 
-## Management pagination
+## Pagination
 
 Pagination uses the shared `maatify/php-persistence` contract:
 
@@ -672,6 +693,11 @@ The public sort keys and defaults are:
 | Image Roles | `role_key` ASC | `role_key`, `status`, `id`, `created_at` |
 | Image Assignments | `business_order` ASC | `business_order`, `category_id`, `display_order`, `media_asset_id`, `id`, `created_at` |
 
+| Consumer API | Default | Exact public keys |
+| --- | --- | --- |
+| Categories, Content Fields, Image Assignments | `display_order` ASC | `display_order`, `id` |
+| Content | `language_code` ASC | `language_code`, `id` |
+
 The package owns domain filters, Category code search, SQL, and DTO mapping.
 `maatify/php-persistence` owns pagination normalization, count execution, bounded
 limit/offset, sort whitelist enforcement, and pagination metadata. The package
@@ -702,7 +728,7 @@ The main DTOs expose:
 Typical package-owned failures include:
 
 - `CategoryInvalidArgumentException` for invalid IDs, empty/oversized values,
-  invalid display orders, limits, or JSON syntax.
+  invalid display orders, limits, or JSON values.
 - `CategoryNotFoundException` for missing Categories and
   `CategoryContentNotFoundException`, `CategoryContentFieldNotFoundException`,
   `CategoryImageRoleNotFoundException`, or
@@ -933,10 +959,10 @@ Visible reads. Image Roles are management-only:
 
 | Facade method | Public API | Operations |
 | --- | --- | --- |
-| `consumer()->categories()` | `CategoryConsumerApiInterface` | `getById`, `listRootCategories`, `listChildren` |
-| `consumer()->contents()` | `ContentConsumerApiInterface` | `listVisibleForCategory` |
-| `consumer()->contentFields()` | `ContentFieldConsumerApiInterface` | exact-scope `listVisibleForCategory` |
-| `consumer()->images()` | `ImageAssignmentConsumerApiInterface` | exact-scope `listVisibleForCategory` |
+| `consumer()->categories()` | `CategoryConsumerApiInterface` | `getById`, `listRootCategories`, `listChildren`, pagination |
+| `consumer()->contents()` | `ContentConsumerApiInterface` | `listVisibleForCategory`, pagination |
+| `consumer()->contentFields()` | `ContentFieldConsumerApiInterface` | exact-scope `listVisibleForCategory`, pagination |
+| `consumer()->images()` | `ImageAssignmentConsumerApiInterface` | exact-scope `listVisibleForCategory`, pagination |
 
 For the exact Commands, DTO constructors, criteria fields, exception hierarchy,
 and complete method signatures, use the [Category Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md).

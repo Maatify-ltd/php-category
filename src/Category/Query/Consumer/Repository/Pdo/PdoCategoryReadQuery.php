@@ -11,6 +11,8 @@ use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterfa
 use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 
@@ -18,6 +20,10 @@ use PDO;
 final readonly class PdoCategoryReadQuery extends PdoReadQuerySupport implements CategoryReadQueryInterface
 {
     private const CATEGORY_TABLE = 'maa_category_categories';
+    private const ROOT_COLUMNS = '`category`.`id`, `category`.`parent_id`, `category`.`code`, `category`.`status`, '
+        . '`category`.`display_order`, `category`.`created_at`, `category`.`updated_at`, `category`.`deleted_at`';
+    private const CHILD_COLUMNS = '`child`.`id`, `child`.`parent_id`, `child`.`code`, `child`.`status`, '
+        . '`child`.`display_order`, `child`.`created_at`, `child`.`updated_at`, `child`.`deleted_at`';
 
     public function __construct(
         private PDO $pdo,
@@ -65,12 +71,8 @@ final readonly class PdoCategoryReadQuery extends PdoReadQuerySupport implements
         CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
     ): CategoryCollectionDTO {
         $statement = $this->pdo->prepare(
-            'SELECT `id`, `parent_id`, `code`, `status`, `display_order`, '
-            . '`created_at`, `updated_at`, `deleted_at` '
-            . 'FROM `' . self::CATEGORY_TABLE . '` '
-            . 'WHERE `parent_id` IS NULL AND `status` = \'active\' '
-            . 'AND `deleted_at` IS NULL '
-            . 'ORDER BY `display_order` ASC, `id` ASC LIMIT :max_results',
+            $this->visibleRootsSql(self::ROOT_COLUMNS)
+            . 'ORDER BY `category`.`display_order` ASC, `category`.`id` ASC LIMIT :max_results',
         );
         $this->executeBounded($statement, [], $criteria->maxResults);
 
@@ -86,7 +88,59 @@ final readonly class PdoCategoryReadQuery extends PdoReadQuerySupport implements
         CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
     ): CategoryCollectionDTO {
         $statement = $this->pdo->prepare(
-            'WITH RECURSIVE `category_ancestors` AS ('
+            $this->visibleChildrenSql(self::CHILD_COLUMNS)
+            . 'ORDER BY `child`.`display_order` ASC, `child`.`id` ASC LIMIT :max_results',
+        );
+        $this->executeBounded($statement, $this->visibleChildrenParams($parentId), $criteria->maxResults);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        return $this->hydrateCategories($rows);
+    }
+
+    /** {@inheritDoc} */
+    public function paginateVisibleRootCategories(PageRequest $pageRequest): PageResultDTO
+    {
+        return $this->paginateVisible(
+            $this->pdo,
+            $this->visibleRootsSql('COUNT(*)'),
+            $this->visibleRootsSql(self::ROOT_COLUMNS),
+            [],
+            $pageRequest,
+            'category',
+            'display_order',
+            fn(array $row): CategoryDTO => $this->hydrateCategory($row),
+        );
+    }
+
+    /** {@inheritDoc} */
+    public function paginateVisibleChildren(int $parentId, PageRequest $pageRequest): PageResultDTO
+    {
+        return $this->paginateVisible(
+            $this->pdo,
+            $this->visibleChildrenSql('COUNT(*)'),
+            $this->visibleChildrenSql(self::CHILD_COLUMNS),
+            $this->visibleChildrenParams($parentId),
+            $pageRequest,
+            'child',
+            'display_order',
+            fn(array $row): CategoryDTO => $this->hydrateCategory($row),
+        );
+    }
+
+    /** Builds the visible root read shared by the bounded list and its pages. */
+    private function visibleRootsSql(string $columns): string
+    {
+        return 'SELECT ' . $columns . ' '
+            . 'FROM `' . self::CATEGORY_TABLE . '` AS `category` '
+            . 'WHERE `category`.`parent_id` IS NULL AND `category`.`status` = \'active\' '
+            . 'AND `category`.`deleted_at` IS NULL ';
+    }
+
+    /** Builds the visible child read shared by the bounded list and its pages. */
+    private function visibleChildrenSql(string $columns): string
+    {
+        return 'WITH RECURSIVE `category_ancestors` AS ('
             . 'SELECT `id`, `parent_id`, `status`, `deleted_at` '
             . 'FROM `' . self::CATEGORY_TABLE . '` '
             . 'WHERE `id` = :ancestor_start_id '
@@ -96,26 +150,24 @@ final readonly class PdoCategoryReadQuery extends PdoReadQuerySupport implements
             . 'INNER JOIN `category_ancestors` AS `child` '
             . 'ON `child`.`parent_id` = `parent`.`id`'
             . ') '
-            . 'SELECT `child`.`id`, `child`.`parent_id`, `child`.`code`, `child`.`status`, '
-            . '`child`.`display_order`, `child`.`created_at`, `child`.`updated_at`, `child`.`deleted_at` '
+            . 'SELECT ' . $columns . ' '
             . 'FROM `' . self::CATEGORY_TABLE . '` AS `child` '
             . 'WHERE `child`.`parent_id` = :children_parent_id '
             . 'AND `child`.`status` = \'active\' AND `child`.`deleted_at` IS NULL '
             . 'AND EXISTS (SELECT 1 FROM `category_ancestors` AS `requested_parent` '
             . 'WHERE `requested_parent`.`id` = :requested_parent_id) '
             . 'AND NOT EXISTS (SELECT 1 FROM `category_ancestors` AS `ancestor` '
-            . 'WHERE `ancestor`.`status` <> \'active\' OR `ancestor`.`deleted_at` IS NOT NULL) '
-            . 'ORDER BY `child`.`display_order` ASC, `child`.`id` ASC LIMIT :max_results',
-        );
-        $this->executeBounded($statement, [
+            . 'WHERE `ancestor`.`status` <> \'active\' OR `ancestor`.`deleted_at` IS NOT NULL) ';
+    }
+
+    /** @return array<string, int> */
+    private function visibleChildrenParams(int $parentId): array
+    {
+        return [
             'ancestor_start_id' => $parentId,
             'children_parent_id' => $parentId,
             'requested_parent_id' => $parentId,
-        ], $criteria->maxResults);
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        return $this->hydrateCategories($rows);
+        ];
     }
 
     /** @param list<array<string, mixed>> $rows */

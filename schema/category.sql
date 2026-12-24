@@ -1,5 +1,5 @@
 -- =============================================================================
--- Category V1 Phase 1 schema: Category taxonomy foundation
+-- Category schema
 -- Package: maatify/php-category
 -- =============================================================================
 --

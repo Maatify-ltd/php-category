@@ -12,6 +12,8 @@ use Maatify\Category\ContentField\Query\Consumer\Repository\CategoryContentField
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldCollectionDTO;
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldDTO;
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 
@@ -20,6 +22,9 @@ final readonly class PdoCategoryContentFieldReadQuery extends PdoReadQuerySuppor
 {
     private const CATEGORY_TABLE = 'maa_category_categories';
     private const CONTENT_FIELD_TABLE = 'maa_category_category_content_fields';
+    private const COLUMNS = '`field`.`id`, `field`.`category_id`, `field`.`field_key`, '
+        . '`field`.`language_code`, `field`.`platform`, `field`.`format`, `field`.`value`, '
+        . '`field`.`display_order`, `field`.`created_at`, `field`.`updated_at`, `field`.`deleted_at`';
 
     public function __construct(
         private PDO $pdo,
@@ -32,6 +37,75 @@ final readonly class PdoCategoryContentFieldReadQuery extends PdoReadQuerySuppor
         CategoryContentFieldScopeDTO $scope,
         CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
     ): CategoryContentFieldCollectionDTO {
+        [$scopeSql, $params] = $this->visibleScope($categoryId, $scope);
+        $statement = $this->pdo->prepare(
+            $this->visibleSql(self::COLUMNS, $scopeSql)
+            . ' ORDER BY `field`.`display_order` ASC, `field`.`id` ASC LIMIT :max_results',
+        );
+        $this->executeBounded($statement, $params, $criteria->maxResults);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = $this->hydrateField($row);
+        }
+
+        /** @var list<CategoryContentFieldDTO> $items */
+        return new CategoryContentFieldCollectionDTO($items);
+    }
+
+    /** {@inheritDoc} */
+    public function paginateVisibleContentFields(
+        int $categoryId,
+        CategoryContentFieldScopeDTO $scope,
+        PageRequest $pageRequest,
+    ): PageResultDTO {
+        [$scopeSql, $params] = $this->visibleScope($categoryId, $scope);
+
+        return $this->paginateVisible(
+            $this->pdo,
+            $this->visibleSql('COUNT(*)', $scopeSql),
+            $this->visibleSql(self::COLUMNS, $scopeSql),
+            $params,
+            $pageRequest,
+            'field',
+            'display_order',
+            fn(array $row): CategoryContentFieldDTO => $this->hydrateField($row),
+        );
+    }
+
+    /** Builds the visible Content Field read shared by the bounded list and its pages. */
+    private function visibleSql(string $columns, string $scopeSql): string
+    {
+        return 'WITH RECURSIVE `category_ancestors` AS ('
+            . 'SELECT `id`, `parent_id`, `status`, `deleted_at` '
+            . 'FROM `' . self::CATEGORY_TABLE . '` '
+            . 'WHERE `id` = :field_ancestor_start_id '
+            . 'UNION ALL '
+            . 'SELECT `parent`.`id`, `parent`.`parent_id`, `parent`.`status`, `parent`.`deleted_at` '
+            . 'FROM `' . self::CATEGORY_TABLE . '` AS `parent` '
+            . 'INNER JOIN `category_ancestors` AS `child` '
+            . 'ON `child`.`parent_id` = `parent`.`id`'
+            . ') '
+            . 'SELECT ' . $columns . ' '
+            . 'FROM `' . self::CONTENT_FIELD_TABLE . '` AS `field` '
+            . 'WHERE `field`.`category_id` = :field_category_id '
+            . 'AND `field`.`deleted_at` IS NULL '
+            . 'AND EXISTS (SELECT 1 FROM `category_ancestors` AS `visible_category` '
+            . 'WHERE `visible_category`.`id` = :visible_field_category_id) '
+            . 'AND NOT EXISTS (SELECT 1 FROM `category_ancestors` AS `ancestor` '
+            . 'WHERE `ancestor`.`status` <> \'active\' OR `ancestor`.`deleted_at` IS NOT NULL) '
+            . 'AND ' . $scopeSql;
+    }
+
+    /**
+     * Builds the exact scope predicate and every parameter of the visible read.
+     *
+     * @return array{string, array<string, int|string>}
+     */
+    private function visibleScope(int $categoryId, CategoryContentFieldScopeDTO $scope): array
+    {
         $scopeWhere = [];
         $scopeParams = [];
         if ($scope->languageCode === null) {
@@ -47,45 +121,11 @@ final readonly class PdoCategoryContentFieldReadQuery extends PdoReadQuerySuppor
             $scopeParams['field_platform'] = $scope->platform;
         }
 
-        $statement = $this->pdo->prepare(
-            'WITH RECURSIVE `category_ancestors` AS ('
-            . 'SELECT `id`, `parent_id`, `status`, `deleted_at` '
-            . 'FROM `' . self::CATEGORY_TABLE . '` '
-            . 'WHERE `id` = :field_ancestor_start_id '
-            . 'UNION ALL '
-            . 'SELECT `parent`.`id`, `parent`.`parent_id`, `parent`.`status`, `parent`.`deleted_at` '
-            . 'FROM `' . self::CATEGORY_TABLE . '` AS `parent` '
-            . 'INNER JOIN `category_ancestors` AS `child` '
-            . 'ON `child`.`parent_id` = `parent`.`id`'
-            . ') '
-            . 'SELECT `field`.`id`, `field`.`category_id`, `field`.`field_key`, '
-            . '`field`.`language_code`, `field`.`platform`, `field`.`format`, `field`.`value`, '
-            . '`field`.`display_order`, `field`.`created_at`, `field`.`updated_at`, `field`.`deleted_at` '
-            . 'FROM `' . self::CONTENT_FIELD_TABLE . '` AS `field` '
-            . 'WHERE `field`.`category_id` = :field_category_id '
-            . 'AND `field`.`deleted_at` IS NULL '
-            . 'AND EXISTS (SELECT 1 FROM `category_ancestors` AS `visible_category` '
-            . 'WHERE `visible_category`.`id` = :visible_field_category_id) '
-            . 'AND NOT EXISTS (SELECT 1 FROM `category_ancestors` AS `ancestor` '
-            . 'WHERE `ancestor`.`status` <> \'active\' OR `ancestor`.`deleted_at` IS NOT NULL) '
-            . 'AND ' . implode(' AND ', $scopeWhere)
-            . ' ORDER BY `field`.`display_order` ASC, `field`.`id` ASC LIMIT :max_results',
-        );
-        $this->executeBounded($statement, array_merge([
+        return [implode(' AND ', $scopeWhere), array_merge([
             'field_ancestor_start_id' => $categoryId,
             'field_category_id' => $categoryId,
             'visible_field_category_id' => $categoryId,
-        ], $scopeParams), $criteria->maxResults);
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        $items = [];
-        foreach ($rows as $row) {
-            $items[] = $this->hydrateField($row);
-        }
-
-        /** @var list<CategoryContentFieldDTO> $items */
-        return new CategoryContentFieldCollectionDTO($items);
+        ], $scopeParams)];
     }
 
     /** @param array<string, mixed> $row */

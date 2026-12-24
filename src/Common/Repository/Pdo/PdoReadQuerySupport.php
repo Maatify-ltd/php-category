@@ -6,6 +6,13 @@ namespace Maatify\Category\Common\Repository\Pdo;
 
 use DateTimeImmutable;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
+use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
+use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
+use Maatify\PhpPersistence\Pagination\Repository\PdoPaginator;
+use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 use PDOStatement;
@@ -29,6 +36,57 @@ abstract readonly class PdoReadQuerySupport
         }
         $statement->bindValue(':max_results', $maxResults, PDO::PARAM_INT);
         $statement->execute();
+    }
+
+    /**
+     * Pages a consumer read by its contractual order, with the identity as tie-breaker.
+     * Both counts use the same predicate because consumer reads have no search stage.
+     *
+     * @template TItem of object
+     *
+     * @param array<string, int|string> $params
+     * @param non-empty-string $table Alias of the paged table in both statements.
+     * @param non-empty-string $orderColumn Column and public key of the default order.
+     * @param callable(array<string, mixed>): TItem $mapper
+     *
+     * @return PageResultDTO<TItem>
+     */
+    protected function paginateVisible(
+        PDO $pdo,
+        string $countSql,
+        string $dataSql,
+        array $params,
+        PageRequest $pageRequest,
+        string $table,
+        string $orderColumn,
+        callable $mapper,
+    ): PageResultDTO {
+        return (new PdoPaginator())->paginate(
+            $pdo,
+            new PdoPaginationQueryDescriptor(
+                totalSql: $countSql,
+                totalParams: $params,
+                filteredCountSql: $countSql,
+                filteredCountParams: $params,
+                dataSql: $dataSql,
+                dataParams: $params,
+            ),
+            $pageRequest,
+            new PaginationConfig(
+                sortWhitelist: new SortWhitelist([
+                    $orderColumn => $table . '.' . $orderColumn,
+                    'id' => $table . '.id',
+                ]),
+                defaultSortBy: $orderColumn,
+                defaultSortDirection: SortDirectionEnum::Asc,
+                tieBreakerSortBy: 'id',
+                tieBreakerDirection: SortDirectionEnum::Asc,
+                defaultPerPage: 20,
+                minPerPage: 1,
+                maxPerPage: 100,
+            ),
+            $mapper,
+        );
     }
 
     /**

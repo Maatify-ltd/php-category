@@ -25,6 +25,7 @@ use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 use Maatify\Category\Category\Exception\CategoryNotFoundException;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use PHPUnit\Framework\TestCase;
 
 final class DomainVisibleReadServiceTest extends TestCase
@@ -78,6 +79,13 @@ final class DomainVisibleReadServiceTest extends TestCase
                 ->listVisibleForCategory(0, new CategoryContentFieldScopeDTO())],
             ['categoryId', static fn(): mixed => (new ImageAssignmentConsumerService($images))
                 ->listVisibleForCategory(0, new CategoryImageAssignmentScopeDTO())],
+            ['parentId', static fn(): mixed => (new CategoryConsumerService($categories))->paginateChildren(0, new PageRequest())],
+            ['categoryId', static fn(): mixed => (new ContentConsumerService($contents))
+                ->paginateVisibleForCategory(0, new PageRequest())],
+            ['categoryId', static fn(): mixed => (new ContentFieldConsumerService($fields))
+                ->paginateVisibleForCategory(0, new CategoryContentFieldScopeDTO(), new PageRequest())],
+            ['categoryId', static fn(): mixed => (new ImageAssignmentConsumerService($images))
+                ->paginateVisibleForCategory(0, new CategoryImageAssignmentScopeDTO(), new PageRequest())],
         ];
         foreach ($reads as [$field, $read]) {
             try {

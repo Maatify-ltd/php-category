@@ -273,8 +273,8 @@ final class CategoryCompositionTest extends TestCase
     public static function consumerSurfaceProvider(): iterable
     {
         $accessors = ['categories', 'contents', 'contentFields', 'images'];
-        $categoryReads = ['getById', 'listRootCategories', 'listChildren'];
-        $listReads = ['listVisibleForCategory'];
+        $categoryReads = ['getById', 'listRootCategories', 'listChildren', 'paginateRootCategories', 'paginateChildren'];
+        $listReads = ['listVisibleForCategory', 'paginateVisibleForCategory'];
         $surfaces = [
             [$accessors, [CategoryConsumerFacadeInterface::class, CategoryConsumerFacade::class]],
             [$categoryReads, [
@@ -307,7 +307,10 @@ final class CategoryCompositionTest extends TestCase
             ImageAssignmentApiInterface::class, ImageAssignmentApi::class,
             ImageAssignmentServiceInterface::class, ImageAssignmentService::class,
         ];
-        $moved = ['getById', 'listRootCategories', 'listChildren', 'listVisibleForCategory'];
+        $moved = [
+            'getById', 'listRootCategories', 'listChildren', 'listVisibleForCategory',
+            'paginateRootCategories', 'paginateChildren', 'paginateVisibleForCategory',
+        ];
 
         foreach ($types as $type) {
             self::assertSame([], array_values(array_intersect($moved, $this->methodNames($type))), $type);
@@ -366,6 +369,34 @@ final class CategoryCompositionTest extends TestCase
             $images,
             (new ImageAssignmentConsumerApi($imageService))->listVisibleForCategory(1, $imageScope, $criteria),
         );
+    }
+
+    public function testConsumerApisRouteEveryPageToTheirOwnServices(): void
+    {
+        $request = new PageRequest(page: 2, perPage: 5);
+        $fieldScope = new CategoryContentFieldScopeDTO('en-US', 'web');
+        $imageScope = new CategoryImageAssignmentScopeDTO('en-US', 'web');
+        $roots = new PageResultDTO([], 1, 20, 0, 0, 0, false, false, 'id', SortDirectionEnum::Asc);
+        $children = new PageResultDTO([], 1, 20, 0, 0, 0, false, false, 'id', SortDirectionEnum::Asc);
+        $contents = new PageResultDTO([], 1, 20, 0, 0, 0, false, false, 'id', SortDirectionEnum::Asc);
+        $fields = new PageResultDTO([], 1, 20, 0, 0, 0, false, false, 'id', SortDirectionEnum::Asc);
+        $images = new PageResultDTO([], 1, 20, 0, 0, 0, false, false, 'id', SortDirectionEnum::Asc);
+        $categoryService = $this->createMock(CategoryConsumerServiceInterface::class);
+        $categoryService->expects(self::once())->method('paginateRootCategories')->with($request)->willReturn($roots);
+        $categoryService->expects(self::once())->method('paginateChildren')->with(1, $request)->willReturn($children);
+        $contentService = $this->createMock(ContentConsumerServiceInterface::class);
+        $contentService->expects(self::once())->method('paginateVisibleForCategory')->with(1, $request)->willReturn($contents);
+        $fieldService = $this->createMock(ContentFieldConsumerServiceInterface::class);
+        $fieldService->expects(self::once())->method('paginateVisibleForCategory')->with(1, $fieldScope, $request)->willReturn($fields);
+        $imageService = $this->createMock(ImageAssignmentConsumerServiceInterface::class);
+        $imageService->expects(self::once())->method('paginateVisibleForCategory')->with(1, $imageScope, $request)->willReturn($images);
+
+        $categoryApi = new CategoryConsumerApi($categoryService);
+        self::assertSame($roots, $categoryApi->paginateRootCategories($request));
+        self::assertSame($children, $categoryApi->paginateChildren(1, $request));
+        self::assertSame($contents, (new ContentConsumerApi($contentService))->paginateVisibleForCategory(1, $request));
+        self::assertSame($fields, (new ContentFieldConsumerApi($fieldService))->paginateVisibleForCategory(1, $fieldScope, $request));
+        self::assertSame($images, (new ImageAssignmentConsumerApi($imageService))->paginateVisibleForCategory(1, $imageScope, $request));
     }
 
     public function testImageAssignmentApiUsesWorkflowNames(): void

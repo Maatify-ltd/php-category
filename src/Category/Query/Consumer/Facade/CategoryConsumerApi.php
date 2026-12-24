@@ -8,6 +8,8 @@ use Maatify\Category\Category\Query\Consumer\Service\CategoryConsumerServiceInte
 use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /** Read-only Category API; CategoryConsumerService applies the read rules. */
 final readonly class CategoryConsumerApi implements CategoryConsumerApiInterface
@@ -33,5 +35,17 @@ final readonly class CategoryConsumerApi implements CategoryConsumerApiInterface
         CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
     ): CategoryCollectionDTO {
         return $this->service->listChildren($parentId, $criteria);
+    }
+
+    /** {@inheritDoc} */
+    public function paginateRootCategories(PageRequest $pageRequest): PageResultDTO
+    {
+        return $this->service->paginateRootCategories($pageRequest);
+    }
+
+    /** {@inheritDoc} */
+    public function paginateChildren(int $parentId, PageRequest $pageRequest): PageResultDTO
+    {
+        return $this->service->paginateChildren($parentId, $pageRequest);
     }
 }

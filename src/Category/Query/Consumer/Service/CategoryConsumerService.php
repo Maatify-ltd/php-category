@@ -10,6 +10,8 @@ use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\Category\Common\DTO\CategoryIdDTO;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /** Validates identities and delegates visible Category reads to the read port. */
 final readonly class CategoryConsumerService implements CategoryConsumerServiceInterface
@@ -44,5 +46,19 @@ final readonly class CategoryConsumerService implements CategoryConsumerServiceI
         $id = (new CategoryIdDTO($parentId, 'parentId'))->value;
 
         return $this->visibleReader->listVisibleChildren($id, $criteria);
+    }
+
+    /** {@inheritDoc} */
+    public function paginateRootCategories(PageRequest $pageRequest): PageResultDTO
+    {
+        return $this->visibleReader->paginateVisibleRootCategories($pageRequest);
+    }
+
+    /** {@inheritDoc} */
+    public function paginateChildren(int $parentId, PageRequest $pageRequest): PageResultDTO
+    {
+        $id = (new CategoryIdDTO($parentId, 'parentId'))->value;
+
+        return $this->visibleReader->paginateVisibleChildren($id, $pageRequest);
     }
 }

@@ -54,6 +54,8 @@ A Host that implements the contracts or constructs the classes itself, without
 - The `CategoryService`, `ContentService`, `ContentFieldService`, and
   `ImageAssignmentService` constructors no longer take the visible read port. Pass it
   to the matching `*ConsumerService`.
+- Implementations of the four visible read ports, such as `CategoryReadQueryInterface`,
+  add the paginated methods.
 - The `CategoryFacade` constructor takes a `CategoryConsumerFacadeInterface` as its last
   argument.
 

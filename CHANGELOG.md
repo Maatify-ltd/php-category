@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Paginated consumer reads for root Categories, child Categories, Content, Content
+  Fields, and Image Assignments. The consumer lists return at most 100 records, so
+  later visible records were unreachable. **Breaking** only for custom
+  implementations of the consumer API and service contracts or the visible read
+  ports, which must add the new methods.
+
 ### Changed
 
 - **Breaking:** 82 classes published in RC.2 move to new namespaces. The move
@@ -64,6 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A JSON Content Field value that MySQL cannot store, because it nests more than 100
+  arrays and objects or contains a number outside the double-precision range, now
+  throws `CategoryInvalidArgumentException`. It previously passed validation and
+  failed with a raw `PDOException`.
 - The Composer author email is `support@maatify.dev`.
 - The public API and service contracts document the failures of every mutation,
   including storage and transaction failures. Host static analysis no longer
