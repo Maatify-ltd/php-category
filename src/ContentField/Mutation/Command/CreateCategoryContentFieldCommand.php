@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Maatify\Category\ContentField\Mutation\Command;
 
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\Common\DTO\CategoryIdDTO;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 
 /** Validated command for creating a Host-defined Category Content Field. */

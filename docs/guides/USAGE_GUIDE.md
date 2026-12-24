@@ -107,13 +107,13 @@ upload, storage, URL, binary, or transformation API.
 Use typed Commands for every mutation:
 
 ```php
-use Maatify\Category\Hierarchy\Command\MoveCategoryCommand;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Lifecycle\Command\RestoreCategoryCommand;
-use Maatify\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Hierarchy\Command\MoveCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\RestoreCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 
 $categoryId = $category->categories()->create(
     new CreateCategoryCommand('news'),
@@ -155,7 +155,7 @@ Consumer reads expose only active, non-deleted categories whose complete
 ancestor path is also active and non-deleted:
 
 ```php
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
 $visible = $category->categories()->getById($categoryId);
 $roots = $category->categories()->listRootCategories(
@@ -179,8 +179,8 @@ state:
 
 ```php
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
-use Maatify\Category\Query\DTO\CategoryListCriteriaDTO;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 
 $managed = $category->categories()->getByIdForManagement(
     $categoryId,
@@ -237,7 +237,7 @@ use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentDescriptionCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentNameCommand;
-use Maatify\Category\Content\Query\DTO\CategoryContentListCriteriaDTO;
+use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
 
 $unlocalizedContentId = $category->contents()->create(
     new CreateCategoryContentCommand($categoryId, null, 'News', null),
@@ -301,15 +301,15 @@ and any presentation policy.
 ### Mutations and reads
 
 ```php
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\RestoreCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\SoftDeleteCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldValueCommand;
 use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDisplayOrderCommand;
-use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldListCriteriaDTO;
+use Maatify\Category\ContentField\Query\Management\Criteria\CategoryContentFieldListCriteriaDTO;
 
 $fieldId = $category->contentFields()->create(
     new CreateCategoryContentFieldCommand(
@@ -382,7 +382,7 @@ use Maatify\Category\ImageRole\Lifecycle\Command\RestoreCategoryImageRoleCommand
 use Maatify\Category\ImageRole\Lifecycle\Command\SoftDeleteCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\UpdateCategoryImageRoleStatusCommand;
 use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
-use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleListCriteriaDTO;
+use Maatify\Category\ImageRole\Query\Criteria\CategoryImageRoleListCriteriaDTO;
 
 $galleryRoleId = $category->imageRoles()->create(
     new CreateCategoryImageRoleCommand('gallery'),
@@ -453,7 +453,7 @@ falls back between generic, localized, platform, or role scopes.
 
 ```php
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;
@@ -522,7 +522,7 @@ default again.
 ### Exact consumer reads
 
 ```php
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
 $genericImages = $category->images()->listVisibleForCategory(
     $categoryId,
@@ -552,8 +552,8 @@ is meaningful only within the exact scope used for that read.
 Management Image Assignment reads are broader and can inspect lifecycle state:
 
 ```php
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentListCriteriaDTO;
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentRoleFilterDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentRoleFilterDTO;
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 
 $assignment = $category->images()->getByIdForManagement($genericAssignmentId);
@@ -748,8 +748,8 @@ of that same Host clock.
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\SharedCommon\Infrastructure\SystemClock;
 use DateTimeZone;
 
@@ -782,12 +782,12 @@ choose a fallback.
 
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
-use Maatify\Category\Content\Query\DTO\CategoryContentListCriteriaDTO;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
+use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
-use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldListCriteriaDTO;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\ContentField\Query\Management\Criteria\CategoryContentFieldListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
 $localizedId = $category->contents()->create(
     new CreateCategoryContentCommand(
@@ -837,7 +837,7 @@ administrative screen needs them.
 
 ```php
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\SoftDeleteCategoryImageAssignmentCommand;

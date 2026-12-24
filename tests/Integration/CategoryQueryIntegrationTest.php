@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Integration;
 
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Api\CategoryApiInterface;
-use Maatify\Category\Content\Api\Contract\ContentApiInterface;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Facade\CategoryApiInterface;
+use Maatify\Category\Content\Facade\ContentApiInterface;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
-use Maatify\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
 use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
-use Maatify\Category\Query\Infrastructure\PdoCategoryQueryReader;
-use Maatify\Category\Query\Infrastructure\PdoCategoryReadQuery;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Query\Repository\Pdo\PdoCategoryQueryReader;
+use Maatify\Category\Category\Query\Consumer\Repository\Pdo\PdoCategoryReadQuery;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use Maatify\Category\Tests\Integration\Support\FixedCategoryClock;
 use PDO;
@@ -212,7 +212,7 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
     }
 
     /** @return list<int> */
-    private function categoryIds(\Maatify\Category\Query\DTO\CategoryCollectionDTO $categories): array
+    private function categoryIds(\Maatify\Category\Category\Query\DTO\CategoryCollectionDTO $categories): array
     {
         $ids = [];
         foreach ($categories as $category) {

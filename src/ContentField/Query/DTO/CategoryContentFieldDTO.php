@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Maatify\Category\ContentField\Query\DTO;
 
 use DateTimeImmutable;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 
 /** Host-defined extensible content stored for one exact Category scope. */
 final readonly class CategoryContentFieldDTO implements \JsonSerializable

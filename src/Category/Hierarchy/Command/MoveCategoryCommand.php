@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Hierarchy\Command;
+namespace Maatify\Category\Category\Hierarchy\Command;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;

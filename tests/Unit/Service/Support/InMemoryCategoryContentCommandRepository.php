@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Service\Support;
 
 use DateTimeImmutable;
-use Maatify\Category\Content\Contract\CategoryContentCommandRepositoryInterface;
+use Maatify\Category\Content\Repository\CategoryContentCommandRepositoryInterface;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\RestoreCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;

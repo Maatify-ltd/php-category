@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Query\DTO;
+namespace Maatify\Category\Category\Query\DTO;
 
 use ArrayIterator;
 use Countable;

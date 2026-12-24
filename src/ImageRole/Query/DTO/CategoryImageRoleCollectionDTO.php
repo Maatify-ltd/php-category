@@ -7,7 +7,6 @@ namespace Maatify\Category\ImageRole\Query\DTO;
 use ArrayIterator;
 use Countable;
 use IteratorAggregate;
-use Maatify\Category\ImageRole\CategoryImageRoleDTO;
 
 /**
  * Ordered Role results from a management query.

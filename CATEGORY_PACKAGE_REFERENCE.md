@@ -115,6 +115,37 @@ concrete Roles. Rows within one scope sort by display order and identity. Existi
 must follow the [schema upgrade](schema/README.md#upgrade-an-existing-image-assignment-or-content-field-schema)
 before using the updated application.
 
+## Source topology
+
+```text
+Source Topology: Multi Domain
+
+Domains:
+- Category
+- Content
+- ContentField
+- ImageRole
+- ImageAssignment
+```
+
+`Maatify\Category\` maps to `src/`, and each path matches its namespace:
+
+- A Domain holds its capabilities, such as `Lifecycle`, `Ordering`, and `Query`,
+  and each capability holds its responsibilities, such as `Command`.
+- Responsibilities that serve several capabilities of one Domain sit directly in
+  it: `Facade`, `Service`, `Repository`, `Exception`, `DTO`, and `Enum`.
+- An interface sits beside the responsibility it describes. PDO implementations
+  sit in `Repository/Pdo/`.
+- `Query/Management` and `Query/Consumer` separate the two kinds of read.
+  Lookups that support mutations sit in `Query/Repository`. Image Roles have
+  only management reads, so their `Query` is not divided.
+- `Common`, `Exception`, `Facade`, and `Factory` directly under `src/` serve the
+  whole package.
+
+See [DEC-012](docs/decisions/DEC-012-source-topology.md), and
+[Migrating class names from RC.2](docs/guides/NAMESPACE_MIGRATION.md) for the
+old names.
+
 ## Runtime API
 
 The production namespace is `Maatify\Category\`.
@@ -122,14 +153,14 @@ The production namespace is `Maatify\Category\`.
 The public application entry point is `Maatify\Category\Factory\CategoryFactory`.
 The Host supplies its existing `PDO` connection and
 `Maatify\SharedCommon\Contracts\ClockInterface`; the Factory returns one
-`Maatify\Category\Facade\Contract\CategoryFacadeInterface`. The facade exposes domain APIs through
+`Maatify\Category\Facade\CategoryFacadeInterface`. The facade exposes domain APIs through
 `categories()`, `contents()`, `contentFields()`, `imageRoles()`, and
 `images()` (Image Assignments). Domain APIs preserve the existing consumer,
 management, transaction, ordering, and timestamp behavior.
 
 ### Status
 
-`Maatify\Category\Lifecycle\Enum\CategoryStatusEnum` is a string-backed enum with:
+`Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum` is a string-backed enum with:
 
 - `active`
 - `inactive`
@@ -439,14 +470,14 @@ CategoryImageAssignmentRoleFilterModeEnum: OMITTED = 'omitted',
 #### Public contracts and method signatures
 
 ```text
-CategoryFacadeInterface [Maatify\Category\Facade\Contract; src/Facade/Contract]
+CategoryFacadeInterface [Maatify\Category\Facade; src/Facade]
   categories(): CategoryApiInterface
   contents(): ContentApiInterface
   contentFields(): ContentFieldApiInterface
   imageRoles(): ImageRoleApiInterface
   images(): ImageAssignmentApiInterface
 
-CategoryApiInterface [Maatify\Category\Api; src/Category/Api]
+CategoryApiInterface [Maatify\Category\Category\Facade; src/Category/Facade]
   create(CreateCategoryCommand): int
   move(MoveCategoryCommand): void
   softDelete(SoftDeleteCategoryCommand): void

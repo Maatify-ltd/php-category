@@ -7,28 +7,28 @@ namespace Maatify\Category\Tests\Unit\Api;
 use DateTimeImmutable;
 use Maatify\Category\Facade\CategoryFacade;
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Facade\Contract\CategoryFacadeInterface;
-use Maatify\Category\Api\CategoryApiInterface;
-use Maatify\Category\Api\CategoryApi;
-use Maatify\Category\Content\Api\ContentApi;
-use Maatify\Category\Content\Api\Contract\ContentApiInterface;
-use Maatify\Category\Content\Contract\ContentServiceInterface;
-use Maatify\Category\ContentField\Api\ContentFieldApi;
-use Maatify\Category\ContentField\Api\Contract\ContentFieldApiInterface;
-use Maatify\Category\ContentField\Contract\ContentFieldServiceInterface;
-use Maatify\Category\Contract\CategoryServiceInterface;
-use Maatify\Category\ImageAssignment\Api\Contract\ImageAssignmentApiInterface;
-use Maatify\Category\ImageAssignment\Api\ImageAssignmentApi;
-use Maatify\Category\ImageAssignment\Contract\ImageAssignmentServiceInterface;
-use Maatify\Category\ImageRole\Api\Contract\ImageRoleApiInterface;
-use Maatify\Category\ImageRole\Api\ImageRoleApi;
-use Maatify\Category\ImageRole\Contract\ImageRoleServiceInterface;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Facade\CategoryFacadeInterface;
+use Maatify\Category\Category\Facade\CategoryApiInterface;
+use Maatify\Category\Category\Facade\CategoryApi;
+use Maatify\Category\Content\Facade\ContentApi;
+use Maatify\Category\Content\Facade\ContentApiInterface;
+use Maatify\Category\Content\Service\ContentServiceInterface;
+use Maatify\Category\ContentField\Facade\ContentFieldApi;
+use Maatify\Category\ContentField\Facade\ContentFieldApiInterface;
+use Maatify\Category\ContentField\Service\ContentFieldServiceInterface;
+use Maatify\Category\Category\Service\CategoryServiceInterface;
+use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApiInterface;
+use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApi;
+use Maatify\Category\ImageAssignment\Service\ImageAssignmentServiceInterface;
+use Maatify\Category\ImageRole\Facade\ImageRoleApiInterface;
+use Maatify\Category\ImageRole\Facade\ImageRoleApi;
+use Maatify\Category\ImageRole\Service\ImageRoleServiceInterface;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentDescriptionCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentNameCommand;
-use Maatify\Category\Query\DTO\CategoryDTO;
+use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldValueCommand;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
@@ -90,7 +90,7 @@ final class CategoryCompositionTest extends TestCase
         self::assertSame(
             13,
             (new ContentFieldApi($fieldService))->create(
-                new CreateCategoryContentFieldCommand(11, 'badge', null, null, \Maatify\Category\ContentField\CategoryContentFieldFormatEnum::TEXT, 'yes'),
+                new CreateCategoryContentFieldCommand(11, 'badge', null, null, \Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum::TEXT, 'yes'),
             ),
         );
 
@@ -121,7 +121,7 @@ final class CategoryCompositionTest extends TestCase
     public function testCategoryApiRoutesManagementCodeAndPaginationReadsToItsService(): void
     {
         $service = $this->createMock(CategoryServiceInterface::class);
-        $criteria = new \Maatify\Category\Query\DTO\CategoryListCriteriaDTO(search: 'category');
+        $criteria = new \Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO(search: 'category');
         $pageRequest = new PageRequest(page: 1, perPage: 10, sortBy: 'code', sortDirection: 'ASC');
         $page = new PageResultDTO(
             data: [],

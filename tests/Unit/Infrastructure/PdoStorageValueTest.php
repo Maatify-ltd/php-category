@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Infrastructure;
 
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
-use Maatify\Category\Common\Infrastructure\PdoReadQuerySupport;
-use Maatify\Category\Common\Infrastructure\PdoStorageInteger;
+use Maatify\Category\Common\Repository\Pdo\PdoReadQuerySupport;
+use Maatify\Category\Common\Repository\Pdo\PdoStorageInteger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Integration;
 
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Api\CategoryApiInterface;
-use Maatify\Category\ImageAssignment\Api\Contract\ImageAssignmentApiInterface;
-use Maatify\Category\ImageRole\Api\Contract\ImageRoleApiInterface;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Facade\CategoryApiInterface;
+use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApiInterface;
+use Maatify\Category\ImageRole\Facade\ImageRoleApiInterface;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\RestoreCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\SoftDeleteCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\UpdateCategoryImageRoleStatusCommand;
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentListCriteriaDTO;
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentRoleFilterDTO;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
-use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleListCriteriaDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentRoleFilterDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageRole\Query\Criteria\CategoryImageRoleListCriteriaDTO;
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
 use Maatify\Category\ImageAssignment\Assignment\Exception\CategoryImageAssignmentAlreadyExistsException;
@@ -372,7 +372,7 @@ final class CategoryImageRoleIntegrationTest extends CategoryMySqlIntegrationTes
         return $this->application($connection)->imageRoles();
     }
 
-    private function application(PDO $connection): \Maatify\Category\Facade\Contract\CategoryFacadeInterface
+    private function application(PDO $connection): \Maatify\Category\Facade\CategoryFacadeInterface
     {
         return CategoryFactory::create($connection, new FixedCategoryClock());
     }
