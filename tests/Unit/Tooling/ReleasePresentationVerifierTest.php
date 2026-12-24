@@ -54,6 +54,24 @@ final class ReleasePresentationVerifierTest extends TestCase
         yield 'continued line' => ["composer require \\\n    maatify/php-category:9.8.7-rc.6", self::TARGET];
     }
 
+    #[DataProvider('acceptedBadgeProvider')]
+    public function testAcceptsBadgeColorsAndTheCandidateChangelogAnchor(string $search, string $replacement): void
+    {
+        $this->writeArtifact(['README.md' => [$search => $replacement]]);
+
+        [$status, $output] = $this->verify();
+
+        self::assertSame(0, $status, $output);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function acceptedBadgeProvider(): iterable
+    {
+        yield 'named color' => ['-blue)', '-orange)'];
+        yield 'hexadecimal color' => ['-blue)', '-8892BF)'];
+        yield 'candidate anchor' => ['](CHANGELOG.md)', '](CHANGELOG.md#987-rc6)'];
+    }
+
     #[DataProvider('rejectedPresentationProvider')]
     public function testRejectsPresentationThatDoesNotMatchTheCandidate(
         string $file,
@@ -91,6 +109,9 @@ final class ReleasePresentationVerifierTest extends TestCase
         $heading = '## [' . self::TARGET . ']';
         yield 'dated candidate' => ['CHANGELOG.md', $heading, $heading . ' - 2026-12-24', 'undated candidate'];
         yield 'linked candidate' => ['CHANGELOG.md', $heading, $heading . "\n\n[9.8.7-rc.6]: https://example.invalid", 'links to the unpublished'];
+        yield 'badge version suffix' => ['README.md', 'rc.6-blue', 'rc.6--wrong-blue', 'Version badge'];
+        yield 'badge link suffix' => ['README.md', '](CHANGELOG.md)', '](CHANGELOG.md.bak)', 'Version badge'];
+        yield 'badge link to another version' => ['README.md', '](CHANGELOG.md)', '](CHANGELOG.md#987-rc5)', 'Version badge'];
         yield 'published badge link' => ['README.md', '](CHANGELOG.md)', '](https://example.invalid)', 'Version badge'];
         yield 'install badge' => ['README.md', self::INSTALL, '[![Install](x)](y)' . "\n" . self::INSTALL, 'Install badge'];
         yield 'candidate missing from security policy' => ['SECURITY.md', 'v9.8.7-rc.6', 'v9.8.7-rc.5', 'SECURITY does not list'];

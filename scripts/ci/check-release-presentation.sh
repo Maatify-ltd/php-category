@@ -34,8 +34,14 @@ fi
 [[ "$(grep -Fxc "## [$target]" "$changelog")" == 1 ]] \
     || fail 'CHANGELOG repeats or omits the exact undated candidate.'
 version_badge="$(grep -F '[![Version](' "$readme")" || fail 'README missing the Version badge.'
-[[ "$version_badge" != *$'\n'*
-    && "$version_badge" == '[![Version](https://img.shields.io/badge/Version-v'"$escaped_target"-*')](CHANGELOG.md'*
+# Only the badge color may vary. The link may add the anchor of the candidate heading.
+badge_prefix='[![Version](https://img.shields.io/badge/Version-v'"$escaped_target"'-'
+changelog_anchor="$(printf '%s' "$target" | tr -d '.')"
+badge_color="${version_badge#"$badge_prefix"}"
+badge_color="${badge_color%%')]('*}"
+[[ "$badge_color" =~ ^[0-9A-Za-z]+$
+    && ( "$version_badge" == "$badge_prefix$badge_color"')](CHANGELOG.md)'
+        || "$version_badge" == "$badge_prefix$badge_color"')](CHANGELOG.md#'"$changelog_anchor"')' )
 ]] || fail 'README Version badge must show the exact candidate and link to the local changelog.'
 if grep -Fq '[![Install](' "$readme"; then
     fail 'README shows an Install badge for an unpublished candidate.'
