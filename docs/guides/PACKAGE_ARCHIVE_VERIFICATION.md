@@ -109,10 +109,17 @@ the eligibility range. A PHP prerelease can provide exploratory results.
 
 ## Published artifact verification
 
-Verify the published `v1.0.0-rc.2` in Bash with Composer, curl, and jq
-available. The command checks the exact SHA recorded in the release evidence.
-The temporary Composer root keeps `minimum-stability: stable` and explicitly
-allows the required exact Persistence release candidate.
+This check proves that Composer delivers the qualified package. It needs Bash, Git,
+Composer, curl, and jq. The values shown verify `v1.0.0-rc.2`. For another version,
+set `version` to its tag and `reference` to the SHA in its release qualification
+evidence, never to a SHA read from the tag or from Packagist.
+
+Packagist delivers the GitHub archive of the tag, so the command builds the expected
+files from the qualified commit before it installs anything. RC.2 also needs
+an explicit requirement on its exact Persistence release candidate, because the
+temporary project keeps `minimum-stability: stable`. Releases that depend on a
+Stable Persistence version do not: leave out that requirement and the check that
+follows it.
 
 ```bash
 (
@@ -120,7 +127,7 @@ allows the required exact Persistence release candidate.
     version=v1.0.0-rc.2
     reference=077e5693aec227a1b2551f18f0cef0b2a4db4987
     workspace=$(mktemp -d) || exit 1
-    mkdir -p "$workspace"/{project,home,composer,cache,tmp}
+    mkdir -p "$workspace"/{project,home,composer,cache,tmp,expected}
     printf 'Verification workspace: %s\n' "$workspace"
     cd "$workspace/project"
 
@@ -131,6 +138,13 @@ allows the required exact Persistence release candidate.
     verify_composer() {
         clean_run composer --no-interaction --no-plugins --no-scripts "$@"
     }
+
+    clean_run git clone --quiet --no-checkout \
+        https://github.com/Maatify-ltd/php-category.git "$workspace/repository"
+    tagged=$(clean_run git -C "$workspace/repository" rev-parse --verify "refs/tags/$version^{commit}")
+    test "$tagged" = "$reference"
+    clean_run git -C "$workspace/repository" archive --output="$workspace/expected.tar" "$reference"
+    tar -xf "$workspace/expected.tar" -C "$workspace/expected"
 
     cat > composer.json <<'JSON'
 {"minimum-stability":"stable","config":{"preferred-install":"dist"}}
@@ -143,7 +157,9 @@ JSON
         https://repo.packagist.org/p2/maatify/php-category.json > "$workspace/registry.json"
     jq -e --arg version "$version" --arg reference "$reference" '
         .packages["maatify/php-category"][] | select(.version == $version)
-        | select(.dist.reference == $reference) | {version, dist, source}
+        | select(.dist.type == "zip" and .dist.reference == $reference
+            and .dist.url == "https://api.github.com/repos/Maatify-ltd/php-category/zipball/" + $reference)
+        | {version, dist, source}
     ' "$workspace/registry.json"
 
     verify_composer require --prefer-install=dist "maatify/php-category:$version" \
@@ -161,10 +177,18 @@ JSON
             and .dist.reference == "34c3b874525d36ae064c162cdd553bc75d18772b")
         | {name, version, "installation-source", "install-path", dist, source}
     ' vendor/composer/installed.json
-    test -d vendor/maatify/php-category
-    printf 'Installed package directory: %s\n' "$PWD/vendor/maatify/php-category"
+    installed="$PWD/vendor/maatify/php-category"
+    test -d "$installed"
+    printf 'Installed package directory: %s\n' "$installed"
 
-    find vendor/maatify/php-category -type f | LC_ALL=C sort
+    diff -r "$workspace/expected" "$installed"
+    for internal in .agents .claude AGENTS.md docs/php-engineering-standards; do
+        if [ -e "$installed/$internal" ] || [ -L "$installed/$internal" ]; then
+            printf 'Development governance file in the installed package: %s\n' "$internal" >&2
+            exit 1
+        fi
+    done
+    printf 'The installed package matches %s and contains no development governance files.\n' "$reference"
 
     audit_status=0
     verify_composer audit --abandoned=fail || audit_status=$?
@@ -180,14 +204,29 @@ project uses the public Packagist configuration and verifies the observed
 installation mode against the intended SHA. Stop on missing or ambiguous
 resolution evidence or a source fallback.
 
-Use the printed workspace and installed directory paths to inspect the package
-against the exact tag and qualification evidence. Check its `composer.json`,
-runtime tree, schema, README, CHANGELOG, SECURITY, Package Reference, Usage Guide,
-examples, and other required files. Record the content and release presentation
+The command stops if the package is not installed from `dist`, if any installed file is
+missing, extra, or different, or if the package contains files that only govern its
+development, such as agent instructions and the pinned standards. If Packagist
+reports another distribution address, stop and establish which qualified archive
+that address delivers before you install. Do not choose the archive to compare
+after seeing the installed files.
+
+Use the printed workspace and installed directory paths to confirm that the file
+hashes and Lead acceptance in the qualification evidence belong to the same SHA, and
+that `composer.json`, the runtime tree, schema, README, CHANGELOG, SECURITY, Package
+Reference, Usage Guide, examples, and other required files are present. Record the content and release presentation
 result separately from the strict Composer audit. Run the appropriate
 published Consumer Verification Harness and record its result separately.
 The standalone CI harness verifies the checkout installed from a temporary VCS
 repository. Remove the temporary workspace once all evidence has been recorded.
+
+If the verification fails, record the cause with the result:
+
+| Cause | Evidence | Next step |
+| --- | --- | --- |
+| Distribution channel | The tag and the qualified content are correct, but the metadata, a cache, a mirror, or the repository configuration delivers something else | Correct the channel and repeat the verification without a new release |
+| Published content | The content of the published version is wrong | Publish a new version. Do not move or replace the published tag |
+| Not determined | The evidence does not establish either cause | The result stays NOT PASS until the cause is known |
 
 ### Published v1.0.0-rc.2
 
