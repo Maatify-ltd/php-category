@@ -30,9 +30,10 @@ these checks from the repository root:
 php scripts/ci/check-php-interpreter.php 8.4 # use 8.5 or 8.6 when running that minor
 bash scripts/ci/check-composer-php-boundaries.sh
 composer validate --strict
+bash scripts/ci/test-composer-download.sh
 # For the latest-dependency CI jobs, in a disposable clone only, first run:
 #   composer config --unset platform.php
-composer update --no-interaction --prefer-dist --no-progress --prefer-stable
+bash scripts/ci/composer-download.sh update --no-interaction --prefer-dist --no-progress --prefer-stable
 # For the lowest-dependency CI job, keep the platform and add --prefer-lowest.
 bash scripts/ci/check-package-php-syntax.sh
 composer dump-autoload --optimize --strict-psr
@@ -56,6 +57,13 @@ rejection outside the range. Unsetting `platform.php` lets Composer resolve the
 newest dependencies for the running PHP version instead of PHP 8.4.0. See
 [release qualification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md#prepared-release-verification)
 for the checks required when a forward-eligible PHP minor reaches Stable.
+
+`composer-download.sh` runs the given Composer command and repeats it only when a
+download fails temporarily, for example with HTTP 429. It makes at most three
+attempts, waiting 60 and then 240 seconds. A dependency conflict, a missing file,
+or a third temporary failure stops at once. Tests are never repeated.
+`test-composer-download.sh` proves this against a local server that fails on
+purpose.
 
 `composer check:style` checks package-owned PHP with the PHP CS Fixer rule set in
 `.php-cs-fixer.dist.php` and does not change files. `composer format` applies the
