@@ -6,7 +6,6 @@ namespace Maatify\Category\ImageAssignment\Facade;
 
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Service\ImageAssignmentServiceInterface;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
@@ -16,7 +15,6 @@ use Maatify\Category\ImageAssignment\Ordering\Command\UpdateCategoryImageAssignm
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentCollectionDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
 use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
@@ -59,15 +57,6 @@ final readonly class ImageAssignmentApi implements ImageAssignmentApiInterface
     public function restore(RestoreCategoryImageAssignmentCommand $command): void
     {
         $this->service->restore($command);
-    }
-
-    /** {@inheritDoc} */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryImageAssignmentScopeDTO $scope,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryImageAssignmentCollectionDTO {
-        return $this->service->listVisibleForCategory($categoryId, $scope, $criteria);
     }
 
     /** {@inheritDoc} */

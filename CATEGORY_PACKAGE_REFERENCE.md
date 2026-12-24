@@ -8,7 +8,7 @@ single stable contract reference. Detailed implementation notes belong under
 `docs/` and must link back here.
 
 For the practical Host workflow through `CategoryFactory`, the facade, and its
-five Domain APIs, see the [Consumer Usage Guide](docs/guides/USAGE_GUIDE.md)
+management and consumer APIs, see the [Consumer Usage Guide](docs/guides/USAGE_GUIDE.md)
 and [runnable examples](examples/).
 
 ## Scope and boundaries
@@ -137,13 +137,14 @@ Domains:
 - An interface sits beside the responsibility it describes. PDO implementations
   sit in `Repository/Pdo/`.
 - `Query/Management` and `Query/Consumer` separate the two kinds of read.
+  `Query/Consumer` also holds the consumer `Facade` and `Service` of its Domain.
   Lookups that support mutations sit in `Query/Repository`. Image Roles have
   only management reads, so their `Query` is not divided.
 - `Common`, `Exception`, `Facade`, and `Factory` directly under `src/` serve the
   whole package.
 
 See [DEC-012](docs/decisions/DEC-012-source-topology.md), and
-[Migrating class names from RC.2](docs/guides/NAMESPACE_MIGRATION.md) for the
+[Migrating from RC.2](docs/guides/NAMESPACE_MIGRATION.md) for the
 old names.
 
 ## Runtime API
@@ -153,10 +154,10 @@ The production namespace is `Maatify\Category\`.
 The public application entry point is `Maatify\Category\Factory\CategoryFactory`.
 The Host supplies its existing `PDO` connection and
 `Maatify\SharedCommon\Contracts\ClockInterface`; the Factory returns one
-`Maatify\Category\Facade\CategoryFacadeInterface`. The facade exposes domain APIs through
-`categories()`, `contents()`, `contentFields()`, `imageRoles()`, and
-`images()` (Image Assignments). Domain APIs preserve the existing consumer,
-management, transaction, ordering, and timestamp behavior.
+`Maatify\Category\Facade\CategoryFacadeInterface`. The facade exposes mutations and
+management reads through `categories()`, `contents()`, `contentFields()`,
+`imageRoles()`, and `images()` (Image Assignments). It exposes visible reads through
+the separate `consumer()` facade.
 
 ### Status
 
@@ -251,6 +252,11 @@ atomic update. No generic or string-based field update exists.
   return the five domain APIs: `categories()`, `contents()`,
   `contentFields()`, `imageRoles()`, and `images()`. The `images()` accessor is
   intentionally the Image Assignment API; it does not own Media.
+- `CategoryFacadeInterface::consumer()` returns `CategoryConsumerFacadeInterface`,
+  with read-only `categories()`, `contents()`, `contentFields()`, and `images()`.
+  Image Roles have no consumer reads. A Host can inject this contract alone where it
+  only displays data. It limits the available PHP operations and does not replace
+  Host authorization. See [DEC-013](docs/decisions/DEC-013-consumer-read-contracts.md).
 - `Maatify\Category\Factory\CategoryFactory::create(PDO $pdo, ClockInterface $clock):
   CategoryFacadeInterface` is the framework-neutral host-wiring entry point.
   It builds all PDO adapters, one shared transaction runner, and one shared
@@ -276,16 +282,19 @@ atomic update. No generic or string-based field update exists.
   Category's parent and allocate the position. The Host decides whether to
   retry. See [DEC-008](docs/decisions/DEC-008-lifecycle-ordering.md).
 - `CategoryServiceInterface`/`CategoryService` own Category mutation
-  orchestration and Category consumer/management reads only.
+  orchestration and Category management reads only.
 - `ContentServiceInterface`/`ContentService` own Category Content mutation
-  orchestration and Content consumer/management reads only.
+  orchestration and Content management reads only.
 - `ContentFieldServiceInterface`/`ContentFieldService` own Category Content
-  Field mutation orchestration and Field consumer/management reads only.
+  Field mutation orchestration and Field management reads only.
 - `ImageRoleServiceInterface`/`ImageRoleService` own Image Role lifecycle and
   management reads only.
 - `ImageAssignmentServiceInterface`/`ImageAssignmentService` own Image
   Assignment lifecycle, exact-scope ordering/default behavior, and
-  consumer/management reads only.
+  management reads only.
+- `CategoryConsumerService`, `ContentConsumerService`, `ContentFieldConsumerService`,
+  and `ImageAssignmentConsumerService`, each with its own `*ServiceInterface`,
+  validate identities and delegate visible reads to the read port of their Domain.
 - Each domain API is a thin public delegation boundary over its matching
   domain service. Business orchestration is not duplicated in the facade,
   Factory, or API wrappers.
@@ -487,6 +496,7 @@ CategoryFacadeInterface [Maatify\Category\Facade; src/Facade]
   contentFields(): ContentFieldApiInterface
   imageRoles(): ImageRoleApiInterface
   images(): ImageAssignmentApiInterface
+  consumer(): CategoryConsumerFacadeInterface
 
 CategoryApiInterface [Maatify\Category\Category\Facade; src/Category/Facade]
   create(CreateCategoryCommand): int
@@ -495,9 +505,6 @@ CategoryApiInterface [Maatify\Category\Category\Facade; src/Category/Facade]
   restore(RestoreCategoryCommand): void
   updateStatus(UpdateCategoryStatusCommand): void
   updateDisplayOrder(UpdateCategoryDisplayOrderCommand): void
-  getById(int): CategoryDTO
-  listRootCategories(CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
-  listChildren(int, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
   getByIdForManagement(int, CategoryDeletedStateEnum = NON_DELETED): CategoryDTO
   getByCode(string, CategoryDeletedStateEnum = NON_DELETED): CategoryDTO
   listForManagement(CategoryListCriteriaDTO): CategoryCollectionDTO
@@ -514,7 +521,6 @@ ContentApiInterface
   updateDescription(UpdateCategoryContentDescriptionCommand): void
   softDelete(SoftDeleteCategoryContentCommand): void
   restore(RestoreCategoryContentCommand): void
-  listVisibleForCategory(int, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryContentCollectionDTO
   getByIdForManagement(int, CategoryDeletedStateEnum = NON_DELETED): CategoryContentDTO
   listForManagement(CategoryContentListCriteriaDTO): CategoryContentCollectionDTO
   paginateForManagement(CategoryContentListCriteriaDTO, PageRequest): PageResultDTO<CategoryContentDTO>
@@ -526,7 +532,6 @@ ContentFieldApiInterface
   updateDisplayOrder(UpdateCategoryContentFieldDisplayOrderCommand): void
   softDelete(SoftDeleteCategoryContentFieldCommand): void
   restore(RestoreCategoryContentFieldCommand): void
-  listVisibleForCategory(int, CategoryContentFieldScopeDTO, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryContentFieldCollectionDTO
   getByIdForManagement(int, CategoryDeletedStateEnum = NON_DELETED): CategoryContentFieldDTO
   listForManagement(CategoryContentFieldListCriteriaDTO): CategoryContentFieldCollectionDTO
   paginateForManagement(CategoryContentFieldListCriteriaDTO, PageRequest): PageResultDTO<CategoryContentFieldDTO>
@@ -548,10 +553,29 @@ ImageAssignmentApiInterface [images()]
   clearDefault(ClearCategoryImageAssignmentDefaultCommand): void
   remove(SoftDeleteCategoryImageAssignmentCommand): void
   restore(RestoreCategoryImageAssignmentCommand): void
-  listVisibleForCategory(int, CategoryImageAssignmentScopeDTO, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryImageAssignmentCollectionDTO
   getByIdForManagement(int, CategoryDeletedStateEnum = NON_DELETED): CategoryImageAssignmentDTO
   listForManagement(CategoryImageAssignmentListCriteriaDTO): CategoryImageAssignmentCollectionDTO
   paginateForManagement(CategoryImageAssignmentListCriteriaDTO, PageRequest): PageResultDTO<CategoryImageAssignmentDTO>
+
+CategoryConsumerFacadeInterface [src/Facade]
+  categories(): CategoryConsumerApiInterface
+  contents(): ContentConsumerApiInterface
+  contentFields(): ContentFieldConsumerApiInterface
+  images(): ImageAssignmentConsumerApiInterface
+
+CategoryConsumerApiInterface [src/Category/Query/Consumer/Facade]
+  getById(int): CategoryDTO
+  listRootCategories(CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
+  listChildren(int, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
+
+ContentConsumerApiInterface [src/Content/Query/Consumer/Facade]
+  listVisibleForCategory(int, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryContentCollectionDTO
+
+ContentFieldConsumerApiInterface [src/ContentField/Query/Consumer/Facade]
+  listVisibleForCategory(int, CategoryContentFieldScopeDTO, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryContentFieldCollectionDTO
+
+ImageAssignmentConsumerApiInterface [src/ImageAssignment/Query/Consumer/Facade]
+  listVisibleForCategory(int, CategoryImageAssignmentScopeDTO, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryImageAssignmentCollectionDTO
 
 CategoryCommandRepositoryInterface
   create(CreateCategoryCommand, DateTimeImmutable): int
@@ -675,21 +699,18 @@ CategoryFactory::create(PDO $pdo, ClockInterface $clock): CategoryFacadeInterfac
 CategoryFactory::forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup): CategoryFacadeInterface
 CategoryService(CategoryCommandRepositoryInterface,
                 CategoryQueryReaderInterface,
-                CategoryReadQueryInterface,
                 CategoryManagementReadQueryInterface,
                 TransactionRunnerInterface,
                 ClockInterface)
 ContentService(CategoryContentCommandRepositoryInterface,
                CategoryQueryReaderInterface,
                CategoryContentQueryReaderInterface,
-               CategoryContentReadQueryInterface,
                CategoryContentManagementReadQueryInterface,
                TransactionRunnerInterface,
                ClockInterface)
 ContentFieldService(CategoryContentFieldCommandRepositoryInterface,
                     CategoryQueryReaderInterface,
                     CategoryContentFieldQueryReaderInterface,
-                    CategoryContentFieldReadQueryInterface,
                     CategoryContentFieldManagementReadQueryInterface,
                     TransactionRunnerInterface,
                     ClockInterface)
@@ -702,18 +723,28 @@ ImageAssignmentService(CategoryImageAssignmentCommandRepositoryInterface,
                        CategoryQueryReaderInterface,
                        CategoryImageRoleQueryReaderInterface,
                        CategoryImageAssignmentQueryReaderInterface,
-                       CategoryImageAssignmentReadQueryInterface,
                        CategoryImageAssignmentManagementReadQueryInterface,
                        TransactionRunnerInterface,
                        ClockInterface)
 
 CategoryFacade(CategoryApiInterface, ContentApiInterface, ContentFieldApiInterface,
-               ImageRoleApiInterface, ImageAssignmentApiInterface)
+               ImageRoleApiInterface, ImageAssignmentApiInterface,
+               CategoryConsumerFacadeInterface)
+CategoryConsumerFacade(CategoryConsumerApiInterface, ContentConsumerApiInterface,
+                       ContentFieldConsumerApiInterface, ImageAssignmentConsumerApiInterface)
 CategoryApi(CategoryServiceInterface)
 ContentApi(ContentServiceInterface)
 ContentFieldApi(ContentFieldServiceInterface)
 ImageRoleApi(ImageRoleServiceInterface)
 ImageAssignmentApi(ImageAssignmentServiceInterface)
+CategoryConsumerApi(CategoryConsumerServiceInterface)
+ContentConsumerApi(ContentConsumerServiceInterface)
+ContentFieldConsumerApi(ContentFieldConsumerServiceInterface)
+ImageAssignmentConsumerApi(ImageAssignmentConsumerServiceInterface)
+CategoryConsumerService(CategoryReadQueryInterface)
+ContentConsumerService(CategoryContentReadQueryInterface)
+ContentFieldConsumerService(CategoryContentFieldReadQueryInterface)
+ImageAssignmentConsumerService(CategoryImageAssignmentReadQueryInterface)
 
 PdoCategoryCommandRepository(PDO, ScopedOrderingManager)
 PdoCategoryContentCommandRepository(PDO)
@@ -740,7 +771,8 @@ PdoTransactionRunner(PDO) [Host wiring from maatify/php-persistence]
 Each API class implements its `*ApiInterface` and delegates to the matching service
 contract: `CategoryServiceInterface`, `ContentServiceInterface`,
 `ContentFieldServiceInterface`, `ImageRoleServiceInterface`, or
-`ImageAssignmentServiceInterface`. A service contract declares the same methods and
+`ImageAssignmentServiceInterface`. Each `*ConsumerApi` delegates in the same way to its
+`*ConsumerServiceInterface`. A service contract declares the same methods and
 signatures as its API interface.
 
 The concrete adapters implement the public contracts listed above and contain
@@ -839,7 +871,7 @@ $assignmentId = $images->assign(
     new CreateCategoryImageAssignmentCommand($categoryId, $mediaAssetId, $scope),
 );
 
-$visibleAssignments = $images->listVisibleForCategory($categoryId, $scope);
+$visibleAssignments = $category->consumer()->images()->listVisibleForCategory($categoryId, $scope);
 $images->reorder(new UpdateCategoryImageAssignmentDisplayOrderCommand($assignmentId, 1));
 $images->setDefault(new SetCategoryImageAssignmentDefaultCommand($assignmentId));
 $images->clearDefault(new ClearCategoryImageAssignmentDefaultCommand($assignmentId));
@@ -1189,7 +1221,7 @@ The package must pass, where applicable:
 - Real MySQL Integration tests with cleanup and repeatability coverage
 - Workflow syntax validation
 - Standalone external Composer consumer verification through `CategoryFactory`,
-  the `CategoryFacade`, and all five Domain APIs
+  the `CategoryFacade`, and all management and consumer APIs
 - Public `src/` inventory reconciliation and stale API/alias sweep
 
 `composer test:integration` and `composer test` start a disposable MySQL through

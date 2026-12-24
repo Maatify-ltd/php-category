@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Tests\Integration;
 
+use Maatify\Category\ImageAssignment\Query\Consumer\Facade\ImageAssignmentConsumerApiInterface;
 use Maatify\Category\Factory\CategoryFactory;
 use Maatify\Category\Category\Facade\CategoryApiInterface;
 use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApiInterface;
@@ -66,21 +67,21 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
 
         self::assertSame(
             [$firstAssignmentId, $secondAssignmentId],
-            $this->ids($category->images()->listVisibleForCategory($categoryId, $genericScope)),
+            $this->ids($category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)),
         );
         self::assertSame(
             [$localizedAssignmentId],
-            $this->ids($category->images()->listVisibleForCategory($categoryId, $localizedScope)),
+            $this->ids($category->consumer()->images()->listVisibleForCategory($categoryId, $localizedScope)),
         );
         self::assertSame(
             [$roleAssignmentId],
-            $this->ids($category->images()->listVisibleForCategory(
+            $this->ids($category->consumer()->images()->listVisibleForCategory(
                 $categoryId,
                 new CategoryImageAssignmentScopeDTO('en-US', 'web', $galleryRoleId),
             )),
         );
         self::assertTrue(
-            $category->images()->listVisibleForCategory(
+            $category->consumer()->images()->listVisibleForCategory(
                 $categoryId,
                 new CategoryImageAssignmentScopeDTO('en-US'),
             )->isEmpty(),
@@ -92,7 +93,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         );
         self::assertSame(
             [$secondAssignmentId, $firstAssignmentId],
-            $this->ids($category->images()->listVisibleForCategory($categoryId, $genericScope)),
+            $this->ids($category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)),
         );
 
         $orderedStatement = $connection->prepare(
@@ -120,7 +121,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $category->images()->remove(new SoftDeleteCategoryImageAssignmentCommand($firstAssignmentId));
         self::assertSame(
             [$secondAssignmentId],
-            $this->ids($category->images()->listVisibleForCategory($categoryId, $genericScope)),
+            $this->ids($category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)),
         );
         $deletedAssignment = $category->images()->getByIdForManagement(
             $firstAssignmentId,
@@ -149,7 +150,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         self::assertFalse($restoredAssignment->isDefault);
         self::assertSame(
             [$secondAssignmentId, $firstAssignmentId],
-            $this->ids($category->images()->listVisibleForCategory($categoryId, $genericScope)),
+            $this->ids($category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)),
         );
         self::assertSame(
             1,
@@ -170,6 +171,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $clock = new FixedCategoryClock();
         $mutationReader = $this->queryReader($connection, $clock);
         $imageService = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $roleService = $this->roleService($connection);
         $categoryId = $service->create(new CreateCategoryCommand('image-default-category'));
         $roleId = $roleService->create(new CreateCategoryImageRoleCommand('default-gallery'));
@@ -212,7 +214,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         self::assertNotNull($hydratedAssignment);
         self::assertTrue($hydratedAssignment->isDefault);
         $visibleDefaultId = null;
-        foreach ($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO()) as $assignment) {
+        foreach ($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO()) as $assignment) {
             if ($assignment->isDefault) {
                 $visibleDefaultId = $assignment->id;
             }
@@ -242,7 +244,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         );
         self::assertSame(
             [$neutralSecond, $neutralFirst],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
         );
         self::assertTrue($imageService->getByIdForManagement($neutralFirst)->isDefault);
         self::assertSame(4, $this->defaultCount($connection));
@@ -253,6 +255,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $imageService = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $categoryId = $service->create(new CreateCategoryCommand('image-default-lifecycle-category'));
         $firstId = $imageService->assign(new CreateCategoryImageAssignmentCommand($categoryId, 200));
         $secondId = $imageService->assign(new CreateCategoryImageAssignmentCommand($categoryId, 201));
@@ -267,7 +270,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         self::assertFalse($imageService->getByIdForManagement($secondId)->isDefault);
         self::assertSame(
             [$secondId],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
         );
 
         try {
@@ -286,6 +289,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $imageService = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $categoryId = $service->create(new CreateCategoryCommand('image-scopes-category'));
 
         $neutralFirst = $imageService->assign(
@@ -318,19 +322,19 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
 
         self::assertSame(
             [$neutralFirst, $neutralSecond],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
         );
         self::assertSame(
             [$languageOnly],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO('en-US'))),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO('en-US'))),
         );
         self::assertSame(
             [$platformOnly],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO(null, 'web'))),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO(null, 'web'))),
         );
         self::assertSame(
             [$languageAndPlatform],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO('en-US', 'web'))),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO('en-US', 'web'))),
         );
 
         $imageService->reorder(
@@ -338,7 +342,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         );
         self::assertSame(
             [$neutralSecond, $neutralFirst],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
         );
     }
 
@@ -347,6 +351,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $imageService = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $categoryId = $service->create(new CreateCategoryCommand('image-lifecycle-category'));
         $assignmentId = $imageService->assign(
             new CreateCategoryImageAssignmentCommand(
@@ -358,7 +363,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
 
         $imageService->remove(new SoftDeleteCategoryImageAssignmentCommand($assignmentId));
         self::assertTrue(
-            $imageService->listVisibleForCategory(
+            $visibleImages->listVisibleForCategory(
                 $categoryId,
                 new CategoryImageAssignmentScopeDTO('en-US', 'web'),
             )->isEmpty(),
@@ -382,6 +387,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $imageService = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $categoryId = $service->create(new CreateCategoryCommand('image-parent-state-category'));
         $assignmentId = $imageService->assign(
             new CreateCategoryImageAssignmentCommand($categoryId, 301),
@@ -391,7 +397,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $imageService->restore(new RestoreCategoryImageAssignmentCommand($assignmentId));
         self::assertSame(
             [$assignmentId],
-            $this->ids($imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
+            $this->ids($visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())),
         );
 
         $service->updateStatus(new UpdateCategoryStatusCommand($categoryId, CategoryStatusEnum::INACTIVE));
@@ -399,7 +405,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
             new CreateCategoryImageAssignmentCommand($categoryId, 302),
         );
         self::assertTrue(
-            $imageService->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())->isEmpty(),
+            $visibleImages->listVisibleForCategory($categoryId, new CategoryImageAssignmentScopeDTO())->isEmpty(),
         );
         self::assertSame(
             [$assignmentId, $inactiveParentAssignment],
@@ -423,6 +429,7 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $imageService = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $rootId = $service->create(new CreateCategoryCommand('image-visibility-root'));
         $childId = $service->create(new CreateCategoryCommand('image-visibility-child', $rootId));
         $assignmentId = $imageService->assign(
@@ -435,18 +442,18 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
 
         self::assertSame(
             [$assignmentId],
-            $this->ids($imageService->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO('en-US', 'web'))),
+            $this->ids($visibleImages->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO('en-US', 'web'))),
         );
         self::assertTrue(
-            $imageService->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO('en-GB', 'web'))->isEmpty(),
+            $visibleImages->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO('en-GB', 'web'))->isEmpty(),
         );
         self::assertTrue(
-            $imageService->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO())->isEmpty(),
+            $visibleImages->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO())->isEmpty(),
         );
 
         $service->updateStatus(new UpdateCategoryStatusCommand($rootId, CategoryStatusEnum::INACTIVE));
         self::assertTrue(
-            $imageService->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO('en-US', 'web'))->isEmpty(),
+            $visibleImages->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO('en-US', 'web'))->isEmpty(),
         );
     }
 
@@ -560,6 +567,11 @@ final class CategoryImageAssignmentIntegrationTest extends CategoryMySqlIntegrat
     private function imageService(PDO $connection): ImageAssignmentApiInterface
     {
         return CategoryFactory::create($connection, new FixedCategoryClock())->images();
+    }
+
+    private function visibleImages(PDO $connection): ImageAssignmentConsumerApiInterface
+    {
+        return CategoryFactory::create($connection, new FixedCategoryClock())->consumer()->images();
     }
 
     private function roleService(PDO $connection): ImageRoleApiInterface

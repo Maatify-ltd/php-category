@@ -225,7 +225,7 @@ final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegr
         $this->deleteRecord($writer, 'category', $target);
 
         $this->assertOwnerIsLockedBeforeTheTarget($host, 'category', $currentParent, $target);
-        self::assertSame($currentParent, $writer->categories()->getById($target)->parentId);
+        self::assertSame($currentParent, $writer->consumer()->categories()->getById($target)->parentId);
     }
 
     public function testRestoreFindsATargetWrittenByTheHostTransaction(): void
@@ -279,7 +279,7 @@ final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegr
 
         $categories->restore(new RestoreCategoryCommand($parent));
         $categories->restore(new RestoreCategoryCommand($child));
-        self::assertSame($parent, $categories->getById($child)->parentId);
+        self::assertSame($parent, $category->consumer()->categories()->getById($child)->parentId);
     }
 
     public function testZeroWeightContentLanguageStaysDistinctFromUnlocalizedContent(): void
@@ -434,7 +434,7 @@ final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegr
     private function recordOrders(CategoryFacadeInterface $category, string $kind, int ...$ids): array
     {
         return array_values(array_map(static fn(int $id): int => match ($kind) {
-            'category' => $category->categories()->getById($id)->displayOrder,
+            'category' => $category->consumer()->categories()->getById($id)->displayOrder,
             'field' => $category->contentFields()->getByIdForManagement($id)->displayOrder,
             default => $category->images()->getByIdForManagement($id)->displayOrder,
         }, $ids));

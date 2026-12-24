@@ -14,13 +14,11 @@ use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentNameCommand;
 use Maatify\Category\Content\Query\DTO\CategoryContentCollectionDTO;
 use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
 use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /**
- * Public application contract for Content mutations, visible reads, and management
- * reads.
+ * Public application contract for Content mutations and management reads.
  *
  * An integer identity below 1 throws CategoryInvalidArgumentException.
  *
@@ -87,12 +85,6 @@ interface ContentServiceInterface
      * @throws \Throwable When a storage or transaction operation fails.
      */
     public function restore(RestoreCategoryContentCommand $command): void;
-
-    /** Returns visible Content for the Category. The package does not choose a fallback translation. */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryContentCollectionDTO;
 
     /**
      * Finds the Content row by identity under the requested deletion state, independently of consumer visibility.

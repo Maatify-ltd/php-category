@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Tests\Integration;
 
+use Maatify\Category\ContentField\Query\Consumer\Facade\ContentFieldConsumerApiInterface;
 use Maatify\Category\Factory\CategoryFactory;
 use Maatify\Category\Category\Facade\CategoryApiInterface;
 use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
@@ -34,6 +35,7 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
     {
         $categories = $this->commandService($this->connection());
         $fields = $this->fieldService($this->connection());
+        $visibleFields = $this->visibleFields($this->connection());
         $categoryId = $categories->create(new CreateCategoryCommand('field-no-op'));
         $id = $fields->create(new CreateCategoryContentFieldCommand(
             $categoryId,
@@ -47,7 +49,7 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
         $fields->update(new UpdateCategoryContentFieldCommand($id, CategoryContentFieldFormatEnum::TEXT, 'Same value'));
         $fields->updateValue(new UpdateCategoryContentFieldValueCommand($id, 'Same value'));
 
-        $stored = $fields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO());
+        $stored = $visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO());
         self::assertSame([$id], $this->ids($stored));
         self::assertSame([CategoryContentFieldFormatEnum::TEXT], $this->formats($stored));
         foreach ($stored as $field) {
@@ -60,6 +62,7 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
     {
         $service = $this->commandService($this->connection());
         $fieldService = $this->fieldService($this->connection());
+        $visibleFields = $this->visibleFields($this->connection());
         $categoryId = $service->create(new CreateCategoryCommand('field-scopes-category'));
 
         $neutralFirst = $fieldService->create(
@@ -80,22 +83,22 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
 
         self::assertSame(
             [$neutralFirst, $neutralSecond],
-            $this->ids($fieldService->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO())),
+            $this->ids($visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO())),
         );
         self::assertSame(
             [$languageOnly],
-            $this->ids($fieldService->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO('en-US'))),
+            $this->ids($visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO('en-US'))),
         );
         self::assertSame(
             [$platformOnly],
-            $this->ids($fieldService->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO(null, 'web'))),
+            $this->ids($visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO(null, 'web'))),
         );
         self::assertSame(
             [$languageAndPlatform],
-            $this->ids($fieldService->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO('en-US', 'web'))),
+            $this->ids($visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO('en-US', 'web'))),
         );
 
-        $neutral = $fieldService->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO());
+        $neutral = $visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO());
         self::assertSame(
             [CategoryContentFieldFormatEnum::TEXT, CategoryContentFieldFormatEnum::HTML],
             $this->formats($neutral),
@@ -106,7 +109,7 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
         );
         self::assertSame(
             [$neutralSecond, $neutralFirst],
-            $this->ids($fieldService->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO())),
+            $this->ids($visibleFields->listVisibleForCategory($categoryId, new CategoryContentFieldScopeDTO())),
         );
         self::assertSame(
             [$neutralSecond, $neutralFirst],
@@ -190,6 +193,7 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $fieldService = $this->fieldService($connection);
+        $visibleFields = $this->visibleFields($connection);
         $rootId = $service->create(new CreateCategoryCommand('field-visibility-root'));
         $childId = $service->create(new CreateCategoryCommand('field-visibility-child', $rootId));
         $fieldId = $fieldService->create(
@@ -207,27 +211,27 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
 
         self::assertSame(
             [$fieldId],
-            $this->ids($fieldService->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))),
+            $this->ids($visibleFields->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))),
         );
         self::assertTrue(
-            $fieldService->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-GB', 'web'))->isEmpty(),
+            $visibleFields->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-GB', 'web'))->isEmpty(),
         );
 
         $fieldService->softDelete(new SoftDeleteCategoryContentFieldCommand($fieldId));
         self::assertTrue(
-            $fieldService->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))->isEmpty(),
+            $visibleFields->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))->isEmpty(),
         );
         self::assertNotNull($fieldService->getByIdForManagement($fieldId, CategoryDeletedStateEnum::DELETED_ONLY)->deletedAt);
 
         $fieldService->restore(new RestoreCategoryContentFieldCommand($fieldId));
         self::assertSame(
             [$fieldId],
-            $this->ids($fieldService->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))),
+            $this->ids($visibleFields->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))),
         );
 
         $service->updateStatus(new UpdateCategoryStatusCommand($rootId, CategoryStatusEnum::INACTIVE));
         self::assertTrue(
-            $fieldService->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))->isEmpty(),
+            $visibleFields->listVisibleForCategory($childId, new CategoryContentFieldScopeDTO('en-US', 'web'))->isEmpty(),
         );
     }
 
@@ -355,5 +359,13 @@ final class CategoryContentFieldIntegrationTest extends CategoryMySqlIntegration
             $connection,
             new FixedCategoryClock('2026-01-01 00:00:00 Africa/Cairo'),
         )->contentFields();
+    }
+
+    private function visibleFields(PDO $connection): ContentFieldConsumerApiInterface
+    {
+        return CategoryFactory::create(
+            $connection,
+            new FixedCategoryClock('2026-01-01 00:00:00 Africa/Cairo'),
+        )->consumer()->contentFields();
     }
 }

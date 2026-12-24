@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\Category\Content\Query\Consumer\Facade;
+
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Content\Query\Consumer\Service\ContentConsumerServiceInterface;
+use Maatify\Category\Content\Query\DTO\CategoryContentCollectionDTO;
+
+/** Read-only Category Content API; ContentConsumerService applies the read rules. */
+final readonly class ContentConsumerApi implements ContentConsumerApiInterface
+{
+    public function __construct(private ContentConsumerServiceInterface $service) {}
+
+    /** {@inheritDoc} */
+    public function listVisibleForCategory(
+        int $categoryId,
+        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
+    ): CategoryContentCollectionDTO {
+        return $this->service->listVisibleForCategory($categoryId, $criteria);
+    }
+}

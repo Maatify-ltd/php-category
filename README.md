@@ -100,7 +100,7 @@ use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 $category = CategoryFactory::create($pdo, $clock);
 $categoryId = $category->categories()->create(new CreateCategoryCommand('clothing'));
 $category->contents()->create(new CreateCategoryContentCommand($categoryId, null, 'Clothing', null));
-$visibleCategory = $category->categories()->getById($categoryId);
+$visibleCategory = $category->consumer()->categories()->getById($categoryId);
 ```
 
 See the [Usage Guide](docs/guides/USAGE_GUIDE.md) and [runnable example](examples/category-workflow.php)
@@ -108,10 +108,12 @@ for workflow steps and input, result, and ownership boundaries.
 
 ## Public Runtime API
 
-`CategoryFactory` returns one facade with five APIs. `categories()` manages the
-tree, `contents()` manages name/description records, `contentFields()` manages
-structured field values, `imageRoles()` manages the role registry, and
-`images()` manages assignments. The [Category Package Reference](CATEGORY_PACKAGE_REFERENCE.md)
+`CategoryFactory` returns one facade with five management APIs. `categories()`
+manages the tree, `contents()` manages name/description records,
+`contentFields()` manages structured field values, `imageRoles()` manages the
+role registry, and `images()` manages assignments. `consumer()` returns a
+separate read-only facade for visible records, which a Host can inject alone
+where it only displays data. The [Category Package Reference](CATEGORY_PACKAGE_REFERENCE.md)
 defines the complete public inventory and persistence contract.
 
 ## Critical Runtime Behavior
@@ -133,7 +135,7 @@ before reuse. The Host maps errors to its transport or UI.
 ## Documentation
 
 - [Consumer Usage Guide](docs/guides/USAGE_GUIDE.md)
-- [Migrating class names from RC.2](docs/guides/NAMESPACE_MIGRATION.md)
+- [Migrating from RC.2](docs/guides/NAMESPACE_MIGRATION.md)
 - [Executable examples](examples/)
 - [Category Package Reference](CATEGORY_PACKAGE_REFERENCE.md)
 - [Schema setup](schema/README.md)

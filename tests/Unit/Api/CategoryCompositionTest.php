@@ -5,6 +5,36 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Api;
 
 use DateTimeImmutable;
+use Maatify\Category\Facade\CategoryConsumerFacade;
+use Maatify\Category\Facade\CategoryConsumerFacadeInterface;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
+use Maatify\Category\Content\Query\DTO\CategoryContentCollectionDTO;
+use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldCollectionDTO;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
+use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentCollectionDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\Category\Service\CategoryService;
+use Maatify\Category\Category\Query\Consumer\Facade\CategoryConsumerApi;
+use Maatify\Category\Category\Query\Consumer\Facade\CategoryConsumerApiInterface;
+use Maatify\Category\Category\Query\Consumer\Service\CategoryConsumerService;
+use Maatify\Category\Category\Query\Consumer\Service\CategoryConsumerServiceInterface;
+use Maatify\Category\Content\Service\ContentService;
+use Maatify\Category\Content\Query\Consumer\Facade\ContentConsumerApi;
+use Maatify\Category\Content\Query\Consumer\Facade\ContentConsumerApiInterface;
+use Maatify\Category\Content\Query\Consumer\Service\ContentConsumerService;
+use Maatify\Category\Content\Query\Consumer\Service\ContentConsumerServiceInterface;
+use Maatify\Category\ContentField\Service\ContentFieldService;
+use Maatify\Category\ContentField\Query\Consumer\Facade\ContentFieldConsumerApi;
+use Maatify\Category\ContentField\Query\Consumer\Facade\ContentFieldConsumerApiInterface;
+use Maatify\Category\ContentField\Query\Consumer\Service\ContentFieldConsumerService;
+use Maatify\Category\ContentField\Query\Consumer\Service\ContentFieldConsumerServiceInterface;
+use Maatify\Category\ImageAssignment\Service\ImageAssignmentService;
+use Maatify\Category\ImageAssignment\Query\Consumer\Facade\ImageAssignmentConsumerApi;
+use Maatify\Category\ImageAssignment\Query\Consumer\Facade\ImageAssignmentConsumerApiInterface;
+use Maatify\Category\ImageAssignment\Query\Consumer\Service\ImageAssignmentConsumerService;
+use Maatify\Category\ImageAssignment\Query\Consumer\Service\ImageAssignmentConsumerServiceInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Maatify\Category\Facade\CategoryFacade;
 use Maatify\Category\Factory\CategoryFactory;
 use Maatify\Category\Facade\CategoryFacadeInterface;
@@ -50,26 +80,28 @@ use PDO;
 
 final class CategoryCompositionTest extends TestCase
 {
-    public function testFacadeExposesExactlyTheFiveDomainApis(): void
+    public function testFacadeExposesExactlyTheFiveDomainApisAndTheConsumerFacade(): void
     {
         $categories = $this->createStub(CategoryApiInterface::class);
         $contents = $this->createStub(ContentApiInterface::class);
         $fields = $this->createStub(ContentFieldApiInterface::class);
         $roles = $this->createStub(ImageRoleApiInterface::class);
         $images = $this->createStub(ImageAssignmentApiInterface::class);
-        $facade = new CategoryFacade($categories, $contents, $fields, $roles, $images);
+        $consumer = $this->createStub(CategoryConsumerFacadeInterface::class);
+        $facade = new CategoryFacade($categories, $contents, $fields, $roles, $images, $consumer);
 
         self::assertSame($categories, $facade->categories());
         self::assertSame($contents, $facade->contents());
         self::assertSame($fields, $facade->contentFields());
         self::assertSame($roles, $facade->imageRoles());
         self::assertSame($images, $facade->images());
+        self::assertSame($consumer, $facade->consumer());
 
         $methods = array_map(
             static fn(ReflectionMethod $method): string => $method->getName(),
             (new ReflectionClass(CategoryFacadeInterface::class))->getMethods(),
         );
-        self::assertSame(['categories', 'contents', 'contentFields', 'imageRoles', 'images'], $methods);
+        self::assertSame(['categories', 'contents', 'contentFields', 'imageRoles', 'images', 'consumer'], $methods);
     }
 
     public function testEachDomainApiRoutesItsPublicMutationToItsOwnService(): void
@@ -191,6 +223,10 @@ final class CategoryCompositionTest extends TestCase
             ContentFieldApiInterface::class => ContentFieldServiceInterface::class,
             ImageRoleApiInterface::class => ImageRoleServiceInterface::class,
             ImageAssignmentApiInterface::class => ImageAssignmentServiceInterface::class,
+            CategoryConsumerApiInterface::class => CategoryConsumerServiceInterface::class,
+            ContentConsumerApiInterface::class => ContentConsumerServiceInterface::class,
+            ContentFieldConsumerApiInterface::class => ContentFieldConsumerServiceInterface::class,
+            ImageAssignmentConsumerApiInterface::class => ImageAssignmentConsumerServiceInterface::class,
         ];
 
         foreach ($contractServices as $apiContract => $serviceContract) {
@@ -203,7 +239,136 @@ final class CategoryCompositionTest extends TestCase
         }
     }
 
-    public function testImageAssignmentApiUsesConsumerWorkflowNames(): void
+    public function testConsumerFacadeExposesExactlyTheFourReadOnlyApis(): void
+    {
+        $categories = $this->createStub(CategoryConsumerApiInterface::class);
+        $contents = $this->createStub(ContentConsumerApiInterface::class);
+        $fields = $this->createStub(ContentFieldConsumerApiInterface::class);
+        $images = $this->createStub(ImageAssignmentConsumerApiInterface::class);
+        $consumer = new CategoryConsumerFacade($categories, $contents, $fields, $images);
+
+        self::assertSame($categories, $consumer->categories());
+        self::assertSame($contents, $consumer->contents());
+        self::assertSame($fields, $consumer->contentFields());
+        self::assertSame($images, $consumer->images());
+    }
+
+    /**
+     * @param class-string $type
+     * @param list<string> $methods
+     */
+    #[DataProvider('consumerSurfaceProvider')]
+    public function testConsumerTypesExposeOnlyVisibleReads(string $type, array $methods): void
+    {
+        $public = array_map(
+            static fn(ReflectionMethod $method): string => $method->getName(),
+            (new ReflectionClass($type))->getMethods(ReflectionMethod::IS_PUBLIC),
+        );
+
+        self::assertSame($methods, array_values(array_diff($public, ['__construct'])));
+        self::assertSame([], (new ReflectionClass($type))->getProperties(\ReflectionProperty::IS_PUBLIC));
+    }
+
+    /** @return iterable<string, array{class-string, list<string>}> */
+    public static function consumerSurfaceProvider(): iterable
+    {
+        $accessors = ['categories', 'contents', 'contentFields', 'images'];
+        $categoryReads = ['getById', 'listRootCategories', 'listChildren'];
+        $listReads = ['listVisibleForCategory'];
+        $surfaces = [
+            [$accessors, [CategoryConsumerFacadeInterface::class, CategoryConsumerFacade::class]],
+            [$categoryReads, [
+                CategoryConsumerApiInterface::class, CategoryConsumerApi::class,
+                CategoryConsumerServiceInterface::class, CategoryConsumerService::class,
+            ]],
+            [$listReads, [
+                ContentConsumerApiInterface::class, ContentConsumerApi::class,
+                ContentConsumerServiceInterface::class, ContentConsumerService::class,
+                ContentFieldConsumerApiInterface::class, ContentFieldConsumerApi::class,
+                ContentFieldConsumerServiceInterface::class, ContentFieldConsumerService::class,
+                ImageAssignmentConsumerApiInterface::class, ImageAssignmentConsumerApi::class,
+                ImageAssignmentConsumerServiceInterface::class, ImageAssignmentConsumerService::class,
+            ]],
+        ];
+        foreach ($surfaces as [$methods, $types]) {
+            foreach ($types as $type) {
+                yield $type => [$type, $methods];
+            }
+        }
+    }
+
+    public function testManagementTypesNoLongerExposeConsumerReads(): void
+    {
+        $types = [
+            CategoryApiInterface::class, CategoryApi::class, CategoryServiceInterface::class, CategoryService::class,
+            ContentApiInterface::class, ContentApi::class, ContentServiceInterface::class, ContentService::class,
+            ContentFieldApiInterface::class, ContentFieldApi::class,
+            ContentFieldServiceInterface::class, ContentFieldService::class,
+            ImageAssignmentApiInterface::class, ImageAssignmentApi::class,
+            ImageAssignmentServiceInterface::class, ImageAssignmentService::class,
+        ];
+        $moved = ['getById', 'listRootCategories', 'listChildren', 'listVisibleForCategory'];
+
+        foreach ($types as $type) {
+            self::assertSame([], array_values(array_intersect($moved, $this->methodNames($type))), $type);
+        }
+    }
+
+    public function testConsumerApisRouteEveryReadToTheirOwnServices(): void
+    {
+        $criteria = new CategoryVisibleListCriteriaDTO(5);
+        $categories = new CategoryCollectionDTO([]);
+        $timestamp = new DateTimeImmutable('2026-01-01 00:00:00 Africa/Cairo');
+        $category = new CategoryDTO(
+            id: 1,
+            parentId: null,
+            code: 'category',
+            status: CategoryStatusEnum::ACTIVE,
+            displayOrder: 1,
+            createdAt: $timestamp,
+            updatedAt: $timestamp,
+            deletedAt: null,
+        );
+        $categoryService = $this->createMock(CategoryConsumerServiceInterface::class);
+        $categoryService->expects(self::once())->method('getById')->with(1)->willReturn($category);
+        $categoryService->expects(self::once())->method('listRootCategories')->with($criteria)->willReturn($categories);
+        $categoryService->expects(self::once())->method('listChildren')->with(1, $criteria)->willReturn($categories);
+        $categoryApi = new CategoryConsumerApi($categoryService);
+        self::assertSame($category, $categoryApi->getById(1));
+        self::assertSame($categories, $categoryApi->listRootCategories($criteria));
+        self::assertSame($categories, $categoryApi->listChildren(1, $criteria));
+
+        $contents = new CategoryContentCollectionDTO([]);
+        $contentService = $this->createMock(ContentConsumerServiceInterface::class);
+        $contentService->expects(self::once())->method('listVisibleForCategory')->with(1, $criteria)->willReturn($contents);
+        self::assertSame($contents, (new ContentConsumerApi($contentService))->listVisibleForCategory(1, $criteria));
+
+        $fields = new CategoryContentFieldCollectionDTO([]);
+        $fieldScope = new CategoryContentFieldScopeDTO('en-US', 'web');
+        $fieldService = $this->createMock(ContentFieldConsumerServiceInterface::class);
+        $fieldService->expects(self::once())
+            ->method('listVisibleForCategory')
+            ->with(1, $fieldScope, $criteria)
+            ->willReturn($fields);
+        self::assertSame(
+            $fields,
+            (new ContentFieldConsumerApi($fieldService))->listVisibleForCategory(1, $fieldScope, $criteria),
+        );
+
+        $images = new CategoryImageAssignmentCollectionDTO([]);
+        $imageScope = new CategoryImageAssignmentScopeDTO('en-US', 'web');
+        $imageService = $this->createMock(ImageAssignmentConsumerServiceInterface::class);
+        $imageService->expects(self::once())
+            ->method('listVisibleForCategory')
+            ->with(1, $imageScope, $criteria)
+            ->willReturn($images);
+        self::assertSame(
+            $images,
+            (new ImageAssignmentConsumerApi($imageService))->listVisibleForCategory(1, $imageScope, $criteria),
+        );
+    }
+
+    public function testImageAssignmentApiUsesWorkflowNames(): void
     {
         $methods = $this->methodNames(ImageAssignmentApiInterface::class);
         sort($methods);
@@ -213,7 +378,6 @@ final class CategoryCompositionTest extends TestCase
             'clearDefault',
             'getByIdForManagement',
             'listForManagement',
-            'listVisibleForCategory',
             'paginateForManagement',
             'remove',
             'reorder',

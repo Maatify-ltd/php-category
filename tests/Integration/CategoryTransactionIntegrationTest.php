@@ -223,7 +223,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
         }
 
         self::assertFalse($host->inTransaction());
-        self::assertSame(CategoryStatusEnum::ACTIVE, $writer->categories()->getById($categoryId)->status);
+        self::assertSame(CategoryStatusEnum::ACTIVE, $writer->consumer()->categories()->getById($categoryId)->status);
         self::assertSame('Same name', $writer->contents()->getByIdForManagement($contentId)->name);
         self::assertSame('Same value', $writer->contentFields()->getByIdForManagement($fieldId)->value);
     }

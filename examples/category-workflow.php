@@ -54,23 +54,27 @@ try {
     $rootId = $category->categories()->create(new CreateCategoryCommand('example-root-' . $suffix));
     $childId = $category->categories()->create(new CreateCategoryCommand($childCode, $rootId));
     $secondId = $category->categories()->create(new CreateCategoryCommand('example-second-' . $suffix, $rootId));
-    if ($ids($category->categories()->listChildren($rootId)) !== [$childId, $secondId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$childId, $secondId]) {
         throw new RuntimeException('The child categories were not visible in creation order.');
     }
 
     // Positions are one-based within the siblings of one parent.
     $category->categories()->updateDisplayOrder(new UpdateCategoryDisplayOrderCommand($secondId, 1));
-    if ($ids($category->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$secondId, $childId]) {
         throw new RuntimeException('The child categories were not reordered.');
     }
 
     // A soft-deleted category keeps its identity and returns to its free position.
     $category->categories()->softDelete(new SoftDeleteCategoryCommand($secondId));
-    if ($ids($category->categories()->listChildren($rootId)) !== [$childId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$childId]) {
         throw new RuntimeException('The deleted category was still visible.');
     }
     $category->categories()->restore(new RestoreCategoryCommand($secondId));
-    if ($ids($category->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$secondId, $childId]) {
         throw new RuntimeException('The category was not restored to its position.');
     }
 
@@ -85,8 +89,8 @@ try {
         '{"enabled":true}',
     ));
     if (
-        count($category->contents()->listVisibleForCategory($childId)) !== 1
-        || count($category->contentFields()->listVisibleForCategory(
+        count($category->consumer()->contents()->listVisibleForCategory($childId)) !== 1
+        || count($category->consumer()->contentFields()->listVisibleForCategory(
             $childId,
             new CategoryContentFieldScopeDTO('en-US', 'web'),
         )) !== 1
@@ -103,12 +107,12 @@ try {
     $scope = new CategoryImageAssignmentScopeDTO('en-US', 'web', $roleId);
     $imageId = $category->images()->assign(new CreateCategoryImageAssignmentCommand($childId, 700, $scope));
     $category->images()->setDefault(new SetCategoryImageAssignmentDefaultCommand($imageId));
-    $images = iterator_to_array($category->images()->listVisibleForCategory($childId, $scope), false);
+    $images = iterator_to_array($category->consumer()->images()->listVisibleForCategory($childId, $scope), false);
     if (
         count($images) !== 1
         || $images[0]->id !== $imageId
         || !$images[0]->isDefault
-        || !$category->images()->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO())->isEmpty()
+        || !$category->consumer()->images()->listVisibleForCategory($childId, new CategoryImageAssignmentScopeDTO())->isEmpty()
     ) {
         throw new RuntimeException('The default image was not isolated to its exact scope.');
     }
@@ -121,7 +125,7 @@ try {
         new PageRequest(page: 1, perPage: 10, sortBy: 'id'),
     );
     if (
-        $ids($category->categories()->listChildren($rootId)) !== [$secondId]
+        $ids($category->consumer()->categories()->listChildren($rootId)) !== [$secondId]
         || count($page->data) !== 1
         || $page->data[0]->id !== $childId
     ) {

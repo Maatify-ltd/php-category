@@ -8,7 +8,6 @@ use Maatify\Category\Common\DTO\CategoryIdDTO;
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 use Maatify\Category\Category\Exception\CategoryNotFoundException;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Repository\CategoryImageAssignmentCommandRepositoryInterface;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
@@ -21,14 +20,12 @@ use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
 use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
 use Maatify\Category\ImageAssignment\Query\Management\Repository\CategoryImageAssignmentManagementReadQueryInterface;
 use Maatify\Category\ImageAssignment\Query\Repository\CategoryImageAssignmentQueryReaderInterface;
-use Maatify\Category\ImageAssignment\Query\Consumer\Repository\CategoryImageAssignmentReadQueryInterface;
 use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleDTO;
 use Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException;
 use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
 use Maatify\Category\ImageRole\Lifecycle\Exception\CategoryImageRoleUnavailableException;
 use Maatify\Category\ImageRole\Query\Repository\CategoryImageRoleQueryReaderInterface;
 use Maatify\Category\Category\Query\Repository\CategoryQueryReaderInterface;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
@@ -42,7 +39,6 @@ final readonly class ImageAssignmentService implements ImageAssignmentServiceInt
         private CategoryQueryReaderInterface $categoryQueryReader,
         private CategoryImageRoleQueryReaderInterface $roleQueryReader,
         private CategoryImageAssignmentQueryReaderInterface $queryReader,
-        private CategoryImageAssignmentReadQueryInterface $visibleReader,
         private CategoryImageAssignmentManagementReadQueryInterface $managementReader,
         private TransactionRunnerInterface $transaction,
         private ClockInterface $clock,
@@ -120,17 +116,6 @@ final readonly class ImageAssignmentService implements ImageAssignmentServiceInt
                 throw CategoryImageAssignmentNotFoundException::withId($command->assignmentId);
             }
         });
-    }
-
-    /** {@inheritDoc} */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryImageAssignmentScopeDTO $scope,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryImageAssignmentCollectionDTO {
-        $id = (new CategoryIdDTO($categoryId, 'categoryId'))->value;
-
-        return $this->visibleReader->listVisibleImageAssignments($id, $scope, $criteria);
     }
 
     /** {@inheritDoc} */

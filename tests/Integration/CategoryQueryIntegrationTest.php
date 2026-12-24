@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Tests\Integration;
 
+use Maatify\Category\Category\Query\Consumer\Facade\CategoryConsumerApiInterface;
+use Maatify\Category\Content\Query\Consumer\Facade\ContentConsumerApiInterface;
 use Maatify\Category\Factory\CategoryFactory;
 use Maatify\Category\Category\Facade\CategoryApiInterface;
 use Maatify\Category\Content\Facade\ContentApiInterface;
@@ -54,6 +56,7 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
         $connection = $this->connection();
         $commandService = $this->commandService($connection);
         $contentService = $this->contentService($connection);
+        $visibleContentApi = $this->visibleContents($connection);
         $firstRootId = $commandService->create(new CreateCategoryCommand('bounded-root-first'));
         $secondRootId = $commandService->create(new CreateCategoryCommand('bounded-root-second'));
         $thirdRootId = $commandService->create(new CreateCategoryCommand('bounded-root-third'));
@@ -107,7 +110,7 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
         );
         self::assertSame(
             [null, 'ar-EG'],
-            $this->contentLanguages($contentService->listVisibleForCategory($firstRootId, $bounded)),
+            $this->contentLanguages($visibleContentApi->listVisibleForCategory($firstRootId, $bounded)),
         );
 
         $visibleRoots = $this->categoryIds($queryService->listRootCategories($defaultBound));
@@ -122,12 +125,12 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
 
         self::assertSame(
             [null, 'ar-EG', 'en-US'],
-            $this->contentLanguages($contentService->listVisibleForCategory($firstRootId, $defaultBound)),
+            $this->contentLanguages($visibleContentApi->listVisibleForCategory($firstRootId, $defaultBound)),
         );
 
         $commandService->updateStatus(new UpdateCategoryStatusCommand($firstRootId, CategoryStatusEnum::INACTIVE));
         self::assertSame([], $this->categoryIds($queryService->listChildren($firstRootId, $defaultBound)));
-        self::assertTrue($contentService->listVisibleForCategory($firstRootId, $defaultBound)->isEmpty());
+        self::assertTrue($visibleContentApi->listVisibleForCategory($firstRootId, $defaultBound)->isEmpty());
     }
 
     public function testChildrenAreOrderedAndHiddenWhenAnyAncestorIsInactive(): void
@@ -171,6 +174,7 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
         $connection = $this->connection();
         $commandService = $this->commandService($connection);
         $contentService = $this->contentService($connection);
+        $visibleContentApi = $this->visibleContents($connection);
         $visibleId = $commandService->create(new CreateCategoryCommand('translated-category'));
         $inactiveId = $commandService->create(new CreateCategoryCommand('translated-inactive'));
         $deletedId = $commandService->create(new CreateCategoryCommand('translated-deleted'));
@@ -200,15 +204,15 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
             new SoftDeleteCategoryContentCommand($deletedCategoryContentId),
         );
 
-        $visibleContents = $contentService->listVisibleForCategory($visibleId);
+        $visibleContents = $visibleContentApi->listVisibleForCategory($visibleId);
         $languages = [];
         foreach ($visibleContents as $content) {
             $languages[] = $content->languageCode;
         }
 
         self::assertSame(['ar-EG', 'en-US'], $languages);
-        self::assertTrue($contentService->listVisibleForCategory($inactiveId)->isEmpty());
-        self::assertTrue($contentService->listVisibleForCategory($deletedId)->isEmpty());
+        self::assertTrue($visibleContentApi->listVisibleForCategory($inactiveId)->isEmpty());
+        self::assertTrue($visibleContentApi->listVisibleForCategory($deletedId)->isEmpty());
     }
 
     /** @return list<int> */
@@ -249,12 +253,20 @@ final class CategoryQueryIntegrationTest extends CategoryMySqlIntegrationTestCas
         )->contents();
     }
 
-    private function categoryQuery(PDO $connection): CategoryApiInterface
+    private function visibleContents(PDO $connection): ContentConsumerApiInterface
     {
         return CategoryFactory::create(
             $connection,
             new FixedCategoryClock('2026-01-01 00:00:00 Africa/Cairo'),
-        )->categories();
+        )->consumer()->contents();
+    }
+
+    private function categoryQuery(PDO $connection): CategoryConsumerApiInterface
+    {
+        return CategoryFactory::create(
+            $connection,
+            new FixedCategoryClock('2026-01-01 00:00:00 Africa/Cairo'),
+        )->consumer()->categories();
     }
 
     private function setDisplayOrder(PDO $connection, int $categoryId, int $displayOrder): void

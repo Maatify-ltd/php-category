@@ -15,7 +15,6 @@ use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentNameCommand;
 use Maatify\Category\Content\Query\DTO\CategoryContentCollectionDTO;
 use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
 use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
@@ -58,14 +57,6 @@ final readonly class ContentApi implements ContentApiInterface
     public function restore(RestoreCategoryContentCommand $command): void
     {
         $this->service->restore($command);
-    }
-
-    /** {@inheritDoc} */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryContentCollectionDTO {
-        return $this->service->listVisibleForCategory($categoryId, $criteria);
     }
 
     /** {@inheritDoc} */

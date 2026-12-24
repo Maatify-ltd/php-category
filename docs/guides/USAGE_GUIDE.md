@@ -22,9 +22,9 @@ application layer.
 
 ## Installation and prerequisites
 
-This guide describes the unreleased `main` branch, whose class names and some
-behavior differ from the published releases. The
-[name map](NAMESPACE_MIGRATION.md) and [changelog](../../CHANGELOG.md) list the
+This guide describes the unreleased `main` branch, whose class names, consumer read
+calls, and some behavior differ from the published releases. The
+[migration guide](NAMESPACE_MIGRATION.md) and [changelog](../../CHANGELOG.md) list the
 differences.
 
 The current release candidate published on Packagist is `v1.0.0-rc.2`. Install it
@@ -60,7 +60,7 @@ language or platform is meaningful to the Host.
 
 The [runnable Category workflow](../../examples/category-workflow.php) uses
 the production Composer autoloader and an already-installed Category schema.
-It exercises all five domain APIs in one Host-owned transaction.
+It exercises the five domain APIs and the consumer facade in one Host-owned transaction.
 
 | Capability | Walkthrough | Example step |
 | --- | --- | --- |
@@ -93,7 +93,8 @@ $category = CategoryFactory::create($pdo, $clock);
 ```
 
 `CategoryFactory::create(PDO $pdo, ClockInterface $clock)` returns a
-`CategoryFacadeInterface`. The facade exposes exactly these five domain APIs:
+`CategoryFacadeInterface`. The facade exposes these five domain APIs for mutations and
+management reads, and one consumer facade:
 
 ```php
 $category->categories();     // CategoryApiInterface
@@ -101,7 +102,22 @@ $category->contents();       // ContentApiInterface
 $category->contentFields();  // ContentFieldApiInterface
 $category->imageRoles();     // ImageRoleApiInterface
 $category->images();         // ImageAssignmentApiInterface
+$category->consumer();       // CategoryConsumerFacadeInterface
 ```
+
+The consumer facade contains only the reads that apply the visibility rules:
+
+```php
+$consumer = $category->consumer();
+$consumer->categories();     // CategoryConsumerApiInterface
+$consumer->contents();       // ContentConsumerApiInterface
+$consumer->contentFields();  // ContentFieldConsumerApiInterface
+$consumer->images();         // ImageAssignmentConsumerApiInterface
+```
+
+Where the Host only displays data, inject `CategoryConsumerFacadeInterface` instead of
+the whole facade. That code then has no mutations or management reads available. This
+does not replace the Host's authorization.
 
 The `images()` API manages Category Image Assignments only. It is not a Media
 upload, storage, URL, binary, or transformation API.
@@ -163,11 +179,11 @@ ancestor path is also active and non-deleted:
 ```php
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
-$visible = $category->categories()->getById($categoryId);
-$roots = $category->categories()->listRootCategories(
+$visible = $category->consumer()->categories()->getById($categoryId);
+$roots = $category->consumer()->categories()->listRootCategories(
     new CategoryVisibleListCriteriaDTO(maxResults: 50),
 );
-$children = $category->categories()->listChildren(
+$children = $category->consumer()->categories()->listChildren(
     $categoryId,
     new CategoryVisibleListCriteriaDTO(maxResults: 50),
 );
@@ -268,7 +284,7 @@ $category->contents()->restore(
     new RestoreCategoryContentCommand($englishContentId),
 );
 
-$visibleContent = $category->contents()->listVisibleForCategory($categoryId);
+$visibleContent = $category->consumer()->contents()->listVisibleForCategory($categoryId);
 $managedContent = $category->contents()->getByIdForManagement($englishContentId);
 $contentList = $category->contents()->listForManagement(
     new CategoryContentListCriteriaDTO(categoryId: $categoryId),
@@ -349,7 +365,7 @@ $category->contentFields()->restore(
 );
 
 $exactScope = new CategoryContentFieldScopeDTO('en-US', 'web');
-$visibleFields = $category->contentFields()->listVisibleForCategory(
+$visibleFields = $category->consumer()->contentFields()->listVisibleForCategory(
     $categoryId,
     $exactScope,
 );
@@ -530,16 +546,16 @@ default again.
 ```php
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
-$genericImages = $category->images()->listVisibleForCategory(
+$genericImages = $category->consumer()->images()->listVisibleForCategory(
     $categoryId,
     new CategoryImageAssignmentScopeDTO(),
     new CategoryVisibleListCriteriaDTO(maxResults: 50),
 );
-$localizedImages = $category->images()->listVisibleForCategory(
+$localizedImages = $category->consumer()->images()->listVisibleForCategory(
     $categoryId,
     new CategoryImageAssignmentScopeDTO('en-US', 'web'),
 );
-$roleImages = $category->images()->listVisibleForCategory(
+$roleImages = $category->consumer()->images()->listVisibleForCategory(
     $categoryId,
     new CategoryImageAssignmentScopeDTO('en-US', 'web', $galleryRoleId),
 );
@@ -778,8 +794,8 @@ $category->contents()->create(
     new CreateCategoryContentCommand($newsId, null, 'News', null),
 );
 
-$news = $category->categories()->getById($newsId);
-$visibleContents = $category->contents()->listVisibleForCategory(
+$news = $category->consumer()->categories()->getById($newsId);
+$visibleContents = $category->consumer()->contents()->listVisibleForCategory(
     $news->id,
     new CategoryVisibleListCriteriaDTO(maxResults: 20),
 );
@@ -826,11 +842,11 @@ $category->contentFields()->create(
     ),
 );
 
-$consumerContent = $category->contents()->listVisibleForCategory(
+$consumerContent = $category->consumer()->contents()->listVisibleForCategory(
     $newsId,
     new CategoryVisibleListCriteriaDTO(maxResults: 20),
 );
-$consumerFields = $category->contentFields()->listVisibleForCategory(
+$consumerFields = $category->consumer()->contentFields()->listVisibleForCategory(
     $newsId,
     new CategoryContentFieldScopeDTO('en-US', 'web'),
 );
@@ -881,7 +897,7 @@ $category->images()->setDefault(
     new SetCategoryImageAssignmentDefaultCommand($assignmentId),
 );
 
-$visibleHeroImages = $category->images()->listVisibleForCategory(
+$visibleHeroImages = $category->consumer()->images()->listVisibleForCategory(
     $newsId,
     new CategoryImageAssignmentScopeDTO('en-US', 'web', $heroRoleId),
 );
@@ -903,15 +919,24 @@ binary content, transformations, and lifecycle state in its own module.
 
 ## Public API map
 
-The facade's five APIs are deliberately small and explicit:
+Each API is deliberately small and explicit. Mutations and management reads:
 
-| Facade method | Public API | Main consumer operations | Main management operations |
-| --- | --- | --- | --- |
-| `categories()` | `CategoryApiInterface` | `getById`, `listRootCategories`, `listChildren` | lifecycle, `getByCode`, lists, pagination |
-| `contents()` | `ContentApiInterface` | `listVisibleForCategory` | full/partial mutations, lookup, lists, pagination |
-| `contentFields()` | `ContentFieldApiInterface` | exact-scope `listVisibleForCategory` | full/partial mutations, lookup, lists, pagination |
-| `imageRoles()` | `ImageRoleApiInterface` | none; roles are management-only | create/status/lifecycle, lookup, lists, pagination |
-| `images()` | `ImageAssignmentApiInterface` | exact-scope `listVisibleForCategory` | assign/order/default/lifecycle, lookup, lists, pagination |
+| Facade method | Public API | Main operations |
+| --- | --- | --- |
+| `categories()` | `CategoryApiInterface` | lifecycle, `getByCode`, lists, pagination |
+| `contents()` | `ContentApiInterface` | full/partial mutations, lookup, lists, pagination |
+| `contentFields()` | `ContentFieldApiInterface` | full/partial mutations, lookup, lists, pagination |
+| `imageRoles()` | `ImageRoleApiInterface` | create/status/lifecycle, lookup, lists, pagination |
+| `images()` | `ImageAssignmentApiInterface` | assign/order/default/lifecycle, lookup, lists, pagination |
+
+Visible reads. Image Roles are management-only:
+
+| Facade method | Public API | Operations |
+| --- | --- | --- |
+| `consumer()->categories()` | `CategoryConsumerApiInterface` | `getById`, `listRootCategories`, `listChildren` |
+| `consumer()->contents()` | `ContentConsumerApiInterface` | `listVisibleForCategory` |
+| `consumer()->contentFields()` | `ContentFieldConsumerApiInterface` | exact-scope `listVisibleForCategory` |
+| `consumer()->images()` | `ImageAssignmentConsumerApiInterface` | exact-scope `listVisibleForCategory` |
 
 For the exact Commands, DTO constructors, criteria fields, exception hierarchy,
 and complete method signatures, use the [Category Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md).

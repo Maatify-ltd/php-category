@@ -14,13 +14,11 @@ use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand
 use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /**
- * Public application contract for Category mutations, visible reads, and management
- * reads.
+ * Public application contract for Category mutations and management reads.
  *
  * An integer identity below 1 throws CategoryInvalidArgumentException.
  *
@@ -98,25 +96,6 @@ interface CategoryServiceInterface
      * @throws \Throwable When a storage or transaction operation fails.
      */
     public function updateDisplayOrder(UpdateCategoryDisplayOrderCommand $command): void;
-
-    /**
-     * Returns an active, non-deleted Category whose entire ancestor chain is visible.
-     *
-     * @throws \Maatify\Category\Category\Exception\CategoryNotFoundException When the Category is missing or not visible.
-     * @throws \Throwable When a storage or transaction operation fails.
-     */
-    public function getById(int $categoryId): CategoryDTO;
-
-    /** Returns a bounded list of visible root Categories in display-order and identity order. */
-    public function listRootCategories(
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryCollectionDTO;
-
-    /** Returns a bounded list of visible direct children of the selected parent in display-order and identity order. */
-    public function listChildren(
-        int $parentId,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryCollectionDTO;
 
     /**
      * Finds the Category by identity under the requested deletion state, independently of consumer visibility.

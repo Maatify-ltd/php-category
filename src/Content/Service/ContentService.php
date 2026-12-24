@@ -19,10 +19,8 @@ use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
 use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
 use Maatify\Category\Content\Query\Management\Repository\CategoryContentManagementReadQueryInterface;
 use Maatify\Category\Content\Query\Repository\CategoryContentQueryReaderInterface;
-use Maatify\Category\Content\Query\Consumer\Repository\CategoryContentReadQueryInterface;
 use Maatify\Category\Category\Exception\CategoryNotFoundException;
 use Maatify\Category\Category\Query\Repository\CategoryQueryReaderInterface;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
@@ -35,7 +33,6 @@ final readonly class ContentService implements ContentServiceInterface
         private CategoryContentCommandRepositoryInterface $commandRepository,
         private CategoryQueryReaderInterface $categoryQueryReader,
         private CategoryContentQueryReaderInterface $queryReader,
-        private CategoryContentReadQueryInterface $visibleReader,
         private CategoryContentManagementReadQueryInterface $managementReader,
         private TransactionRunnerInterface $transaction,
         private ClockInterface $clock,
@@ -117,16 +114,6 @@ final readonly class ContentService implements ContentServiceInterface
                 throw CategoryContentNotFoundException::withId($command->contentId);
             }
         });
-    }
-
-    /** {@inheritDoc} */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryContentCollectionDTO {
-        $id = (new CategoryIdDTO($categoryId, 'categoryId'))->value;
-
-        return $this->visibleReader->listVisibleContents($id, $criteria);
     }
 
     /** {@inheritDoc} */

@@ -1,11 +1,12 @@
-# Migrating class names from RC.2
+# Migrating from RC.2
 
 The next release moves classes to namespaces that follow the package's
 [source topology](../../CATEGORY_PACKAGE_REFERENCE.md#source-topology). The move
 itself does not change short class names, methods, the database schema, or stored
 data. There are no aliases for the old names.
 
-This guide covers only the move. The same release has other breaking changes, listed
+This guide covers the move and the new location of the
+[consumer reads](#move-the-consumer-reads). The same release has other breaking changes, listed
 in the [changelog](../../CHANGELOG.md), and RC.2 installations must also apply the
 [Content schema upgrade](../../schema/README.md#upgrade-an-existing-category-content-schema).
 
@@ -22,6 +23,42 @@ their RC.2 namespace, including `Factory\CategoryFactory` and
 3. Discard or convert values stored with PHP `serialize()` that contain these
    classes. PHP cannot load them under the old names. JSON output is unchanged.
 4. Run `composer dump-autoload` and static analysis to find remaining old names.
+
+## Move the consumer reads
+
+The reads that return only visible records move to a separate read-only facade. Their
+parameters, results, and exceptions do not change. The old methods no longer exist.
+
+| RC.2 call | New call |
+|---|---|
+| `categories()->getById()` | `consumer()->categories()->getById()` |
+| `categories()->listRootCategories()` | `consumer()->categories()->listRootCategories()` |
+| `categories()->listChildren()` | `consumer()->categories()->listChildren()` |
+| `contents()->listVisibleForCategory()` | `consumer()->contents()->listVisibleForCategory()` |
+| `contentFields()->listVisibleForCategory()` | `consumer()->contentFields()->listVisibleForCategory()` |
+| `images()->listVisibleForCategory()` | `consumer()->images()->listVisibleForCategory()` |
+
+Do not replace these calls with management reads, which do not apply the visibility
+rules. Mutations and management reads keep their calls.
+
+Code that receives a single Domain API or service and calls one of these methods must
+receive the matching consumer contract instead, such as `CategoryConsumerApiInterface`
+in place of `CategoryApiInterface`.
+
+A Host that implements the contracts or constructs the classes itself, without
+`CategoryFactory`, must also make these changes:
+
+- Implementations of `CategoryFacadeInterface` add `consumer()`.
+- Implementations of the four API and four service contracts can drop the moved
+  methods, which are no longer part of them.
+- The `CategoryService`, `ContentService`, `ContentFieldService`, and
+  `ImageAssignmentService` constructors no longer take the visible read port. Pass it
+  to the matching `*ConsumerService`.
+- The `CategoryFacade` constructor takes a `CategoryConsumerFacadeInterface` as its last
+  argument.
+
+The [Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md#public-contracts-and-method-signatures)
+lists every signature.
 
 ## Renamed classes
 

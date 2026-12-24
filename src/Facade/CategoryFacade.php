@@ -19,6 +19,7 @@ final readonly class CategoryFacade implements CategoryFacadeInterface
         private ContentFieldApiInterface $contentFields,
         private ImageRoleApiInterface $imageRoles,
         private ImageAssignmentApiInterface $images,
+        private CategoryConsumerFacadeInterface $consumer,
     ) {}
 
     public function categories(): CategoryApiInterface
@@ -44,5 +45,10 @@ final readonly class CategoryFacade implements CategoryFacadeInterface
     public function images(): ImageAssignmentApiInterface
     {
         return $this->images;
+    }
+
+    public function consumer(): CategoryConsumerFacadeInterface
+    {
+        return $this->consumer;
     }
 }
