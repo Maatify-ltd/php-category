@@ -48,12 +48,6 @@ final readonly class PdoCategoryQueryReader extends PdoReadQuerySupport implemen
         return is_array($row) ? $this->hydrateCategory($row) : null;
     }
 
-    /** {@inheritDoc} */
-    public function findActiveById(int $categoryId): ?CategoryDTO
-    {
-        return $this->findCategory($categoryId, true, false);
-    }
-
     /**
      * Finds and locks a non-deleted Category row for the current transaction.
      *

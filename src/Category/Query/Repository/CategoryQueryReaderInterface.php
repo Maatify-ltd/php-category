@@ -19,9 +19,6 @@ interface CategoryQueryReaderInterface
     /** Finds both non-deleted and soft-deleted rows so stable codes cannot be reused. */
     public function findByCode(string $code): ?CategoryDTO;
 
-    /** Finds only a non-deleted Category for create and move validation. */
-    public function findActiveById(int $categoryId): ?CategoryDTO;
-
     /**
      * Finds and locks a non-deleted Category row for the current transaction.
      *

@@ -96,22 +96,13 @@ final class InMemoryCategoryQueryReader implements
         return null;
     }
 
-    public function findActiveById(int $categoryId): ?CategoryDTO
-    {
-        foreach ($this->categories as $category) {
-            if ($category->id === $categoryId && $category->deletedAt === null) {
-                return $category;
-            }
-        }
-
-        return null;
-    }
-
     public function findActiveByIdForUpdate(int $categoryId): ?CategoryDTO
     {
         $this->lockedIds[] = $categoryId;
 
-        return $this->findActiveById($categoryId);
+        $category = $this->findById($categoryId);
+
+        return $category?->deletedAt === null ? $category : null;
     }
 
     public function findByIdForUpdate(int $categoryId): ?CategoryDTO
