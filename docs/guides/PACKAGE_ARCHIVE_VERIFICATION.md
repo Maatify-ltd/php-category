@@ -43,9 +43,35 @@ The command stops before the check when the tag or the checkout is not the exact
 release commit, when the checkout has local changes or untracked files, or when
 Git cannot read the checkout state.
 
-CI invokes `--verify-prepared`. It reads the undated candidate version from
-the specified commit's CHANGELOG and runs only the structural comparison when
-there is no undated candidate.
+## Prepared release verification
+
+CI invokes `--verify-prepared`. It reads the undated version from the specified
+commit's CHANGELOG and runs only the structural comparison when there is none. The
+version can be a release candidate, such as `1.0.0-rc.3`, or a Stable release, such
+as `1.0.0`. Pass `--release-candidate <version>` to check one exact version of
+either kind.
+
+The prepared README, CHANGELOG, and SECURITY files must show that exact version. A
+release candidate is listed in SECURITY as `Prepared Release Candidate`, and its
+installation command can use `@RC`. A Stable release is listed as
+`Prepared Stable Release` without a stability flag. Until the first Stable release
+is published, SECURITY keeps `Stable release lines` as `None`.
+
+The check covers the release presentation obligations as follows. A passing command
+does not replace the Lead review.
+
+| Obligation | Checked by the command | Lead review |
+| --- | --- | --- |
+| `RP-MANIFEST` | Package identity, license, and Persistence range | — |
+| `RP-FILES` | Every tracked distribution file in both archives | — |
+| `RP-DIST` | Both archives match the commit, and Composer installs the candidate | — |
+| `RP-CL-STRUCT` | One undated section for the version, in first position | — |
+| `RP-ID-TARGET` | README Version badge | Required |
+| `RP-INSTALL` | One README installation command for the version | Required |
+| `RP-SEC-LIFECYCLE` | SECURITY state of the version and of the Stable lines | Required |
+| `RP-NO-FALSE-PUB` | — | Required |
+| `RP-TIME-SCOPE` | — | Required |
+| `RP-CL-SEMANTIC` | — | Required |
 
 The qualification probe inspects the local Category TAR through synthetic
 Composer metadata and resolves Persistence from its published distribution. The exact RC.2 `main` SHA passed Full Applicable CI, both archive

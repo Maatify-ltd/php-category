@@ -12,6 +12,14 @@ fi
 artifact="$1"
 target="$2"
 persistence_constraint='^1.1'
+# Only a release candidate may use the @RC stability flag or be called a Release Candidate.
+if [[ "$target" == *-rc.* ]]; then
+    stability_flag='@RC'
+    prepared_state='Prepared Release Candidate'
+else
+    stability_flag=''
+    prepared_state='Prepared Stable Release'
+fi
 
 fail() {
     printf 'Release presentation verification failed: %s\n' "$*" >&2
@@ -56,15 +64,16 @@ install_commands="$(awk '
 ' "$readme" | tr -d '\047\042' | tr -s '[:blank:]' ' ' | sed 's/^ //; s/ $//' \
     | grep -E '(^|[^[:alnum:]_])composer( -[^ ]+)* require( |$)' || true)"
 case "$install_commands" in
-    "composer require maatify/php-category:$target@RC")
-        consumer_constraint="$target@RC" ;;
+    "composer require maatify/php-category:$target$stability_flag")
+        consumer_constraint="$target$stability_flag" ;;
     "composer require maatify/php-category:$target")
         consumer_constraint="$target" ;;
     *)
         fail 'README must show exactly one Composer install command, limited to the exact Category candidate.' ;;
 esac
-grep -F "| \`v$target\` |" "$artifact/SECURITY.md" | grep -F 'Prepared Release Candidate' >/dev/null \
-    || fail 'SECURITY does not list the exact candidate as prepared.'
+grep -F "| \`v$target\` |" "$artifact/SECURITY.md" | grep -F "| $prepared_state |" >/dev/null \
+    || fail "SECURITY does not list the exact candidate as '$prepared_state'."
+# This holds until the first Stable release is published, including while it is being prepared.
 grep -Fq '| Stable release lines | None |' "$artifact/SECURITY.md" \
     || fail 'SECURITY must preserve the absence of a Stable support line.'
 jq -e --arg persistence "$persistence_constraint" '

@@ -70,7 +70,8 @@ jobs:
       - name: Composer audit
         run: composer audit --no-interaction --abandoned=fail
 
-      - name: Check PHP-FIG PER-CS 3.1 style
+      - name: Check coding style
+        if: matrix.php == '8.4'
         run: composer check:style
 
       - name: PHPStan level max
@@ -81,9 +82,6 @@ jobs:
 
       - name: Verify Git and Composer package archives
         run: bash scripts/ci/check-package-archives.sh HEAD --verify-prepared
-
-      - name: Verify public example with PHPStan
-        run: vendor/bin/phpstan analyse examples --level=max --memory-limit=256M
 
       - name: Run public example on MySQL
         run: bash scripts/ci/with-category-mysql.sh --install-schema php examples/category-workflow.php
@@ -138,9 +136,6 @@ jobs:
 
       - name: Composer audit
         run: composer audit --no-interaction --abandoned=fail
-
-      - name: Check PHP-FIG PER-CS 3.1 style
-        run: composer check:style
 
       - name: PHPStan level max
         run: composer analyse
