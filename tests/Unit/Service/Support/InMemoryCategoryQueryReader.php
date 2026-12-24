@@ -7,13 +7,13 @@ namespace Maatify\Category\Tests\Unit\Service\Support;
 use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
-use Maatify\Category\ImageRole\CategoryImageRoleDTO;
-use Maatify\Category\Query\Contract\CategoryQueryReaderInterface;
-use Maatify\Category\Content\Query\Contract\CategoryContentQueryReaderInterface;
-use Maatify\Category\ContentField\Query\Contract\CategoryContentFieldQueryReaderInterface;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentQueryReaderInterface;
-use Maatify\Category\ImageRole\Query\Contract\CategoryImageRoleQueryReaderInterface;
-use Maatify\Category\Query\DTO\CategoryDTO;
+use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleDTO;
+use Maatify\Category\Category\Query\Repository\CategoryQueryReaderInterface;
+use Maatify\Category\Content\Query\Repository\CategoryContentQueryReaderInterface;
+use Maatify\Category\ContentField\Query\Repository\CategoryContentFieldQueryReaderInterface;
+use Maatify\Category\ImageAssignment\Query\Repository\CategoryImageAssignmentQueryReaderInterface;
+use Maatify\Category\ImageRole\Query\Repository\CategoryImageRoleQueryReaderInterface;
+use Maatify\Category\Category\Query\DTO\CategoryDTO;
 
 /** @internal Test-only in-memory query port. */
 final class InMemoryCategoryQueryReader implements
@@ -197,5 +197,20 @@ final class InMemoryCategoryQueryReader implements
         $this->lockedContentFieldIds[] = $fieldId;
 
         return $this->findContentFieldById($fieldId);
+    }
+
+    public function findParentIdForRestore(int $categoryId): ?int
+    {
+        return $this->findById($categoryId)?->parentId;
+    }
+
+    public function findContentFieldOwnerIdForRestore(int $fieldId): ?int
+    {
+        return $this->findContentFieldById($fieldId)?->categoryId;
+    }
+
+    public function findImageAssignmentOwnerIdForRestore(int $assignmentId): ?int
+    {
+        return $this->findImageAssignmentById($assignmentId)?->categoryId;
     }
 }

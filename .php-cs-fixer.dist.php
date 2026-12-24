@@ -17,10 +17,10 @@ $finder = Finder::create()
 
 return (new Config())
     ->setRiskyAllowed(false)
+    // Contributors can run PHP minors newer than the fixer declares. The code stays PHP 8.4 syntax.
+    ->setUnsupportedPhpVersionAllowed(true)
     ->setRules([
         '@PER-CS3x0' => true,
-        // The 3.1 verifier checks intent and final-case termination.
-        'no_break_comment' => false,
     ])
     ->setFinder($finder)
     ->setUsingCache(false);

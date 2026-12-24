@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Lifecycle\Command;
+namespace Maatify\Category\Category\Lifecycle\Command;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
 
@@ -11,7 +11,8 @@ final readonly class SoftDeleteCategoryCommand implements \JsonSerializable
 {
     public int $categoryId;
 
-    public function __construct(int|string $categoryId)
+    /** @param int|string $categoryId */
+    public function __construct(mixed $categoryId)
     {
         $this->categoryId = (new CategoryIdDTO($categoryId, 'categoryId'))->value;
     }

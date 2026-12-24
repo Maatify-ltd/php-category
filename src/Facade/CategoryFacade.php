@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Facade;
 
-use Maatify\Category\Api\CategoryApiInterface;
-use Maatify\Category\Content\Api\Contract\ContentApiInterface;
-use Maatify\Category\ContentField\Api\Contract\ContentFieldApiInterface;
-use Maatify\Category\Facade\Contract\CategoryFacadeInterface;
-use Maatify\Category\ImageAssignment\Api\Contract\ImageAssignmentApiInterface;
-use Maatify\Category\ImageRole\Api\Contract\ImageRoleApiInterface;
+use Maatify\Category\Category\Facade\CategoryApiInterface;
+use Maatify\Category\Content\Facade\ContentApiInterface;
+use Maatify\Category\ContentField\Facade\ContentFieldApiInterface;
+use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApiInterface;
+use Maatify\Category\ImageRole\Facade\ImageRoleApiInterface;
 
 /** Package-level access point containing only Domain API references. */
 final readonly class CategoryFacade implements CategoryFacadeInterface

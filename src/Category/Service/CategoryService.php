@@ -2,30 +2,29 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Service;
+namespace Maatify\Category\Category\Service;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
-use Maatify\Category\Contract\CategoryCommandRepositoryInterface;
-use Maatify\Category\Contract\CategoryServiceInterface;
-use Maatify\Category\Exception\CategoryNotFoundException;
-use Maatify\Category\Hierarchy\Command\MoveCategoryCommand;
-use Maatify\Category\Hierarchy\Exception\CategoryCycleException;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Lifecycle\Command\RestoreCategoryCommand;
-use Maatify\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
-use Maatify\Category\Lifecycle\Exception\CategoryHasNonDeletedChildrenException;
-use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
-use Maatify\Category\Query\Contract\CategoryManagementReadQueryInterface;
-use Maatify\Category\Query\Contract\CategoryQueryReaderInterface;
-use Maatify\Category\Query\Contract\CategoryReadQueryInterface;
-use Maatify\Category\Query\DTO\CategoryCollectionDTO;
-use Maatify\Category\Query\DTO\CategoryDTO;
-use Maatify\Category\Query\DTO\CategoryListCriteriaDTO;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Category\Repository\CategoryCommandRepositoryInterface;
+use Maatify\Category\Category\Exception\CategoryNotFoundException;
+use Maatify\Category\Category\Hierarchy\Command\MoveCategoryCommand;
+use Maatify\Category\Category\Hierarchy\Exception\CategoryCycleException;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\RestoreCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
+use Maatify\Category\Category\Lifecycle\Exception\CategoryHasNonDeletedChildrenException;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Query\Management\Repository\CategoryManagementReadQueryInterface;
+use Maatify\Category\Category\Query\Repository\CategoryQueryReaderInterface;
+use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterface;
+use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
+use Maatify\Category\Category\Query\DTO\CategoryDTO;
+use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
@@ -101,8 +100,18 @@ final readonly class CategoryService implements CategoryServiceInterface
     /** {@inheritDoc} */
     public function restore(RestoreCategoryCommand $command): void
     {
-        $this->transaction->run(function () use ($command): void {
-            $this->requireCategoryForUpdate($command->categoryId);
+        // Discover the parent before the package can open its own snapshot.
+        $parentId = $this->queryReader->findParentIdForRestore($command->categoryId);
+        $this->transaction->run(function () use ($command, $parentId): void {
+            // Prefer the lock order of parent soft delete: parent, then target.
+            // The current row then decides which parent must be non-deleted.
+            if ($parentId !== null) {
+                $this->queryReader->findByIdForUpdate($parentId);
+            }
+            $category = $this->requireCategoryForUpdate($command->categoryId);
+            if ($category->parentId !== null) {
+                $this->requireActiveCategoryForUpdate($category->parentId);
+            }
 
             if (!$this->commandRepository->restore($command, $this->clock->now())) {
                 throw CategoryNotFoundException::withId($command->categoryId);

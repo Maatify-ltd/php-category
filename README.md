@@ -12,7 +12,7 @@
 
 [![Status](https://img.shields.io/badge/Status-Release%20Candidate-blue)](CHANGELOG.md)
 [![Version](https://img.shields.io/badge/Version-v1.0.0--rc.2-blue)](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.2)
-[![PHP](https://img.shields.io/badge/PHP-%3E%3D8.4.27%20%3C8.5%20%7C%7C%20%3E%3D8.5.12%20%3C9.0-8892BF)](composer.json)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-2F9E44.svg)](CONTRIBUTING.md#local-verification)
 
@@ -56,16 +56,17 @@ APIs for managing a Category tree and its related content.
 
 ## Requirements
 
-Composer admits PHP `>=8.4.27 <8.5 || >=8.5.12 <9.0`. The CI compatibility
-matrix covers Stable PHP 8.4 and 8.5 at or above their approved patch floors.
-Later PHP 8 minors have forward Composer eligibility and require separate Stable
-qualification before support is claimed.
+The unreleased `main` branch admits PHP `^8.4`, and its CI covers Stable PHP
+8.4, 8.5, and 8.6. Later PHP 8 minors have forward Composer eligibility and
+require separate Stable verification before support is claimed. Published RC.2
+admits PHP `>=8.4.27 <8.5 || >=8.5.12 <9.0`.
 
 The package requires `ext-ctype`, `ext-mbstring`, `ext-pdo`, and
 `ext-pdo_mysql`. It uses MySQL 8.0.16+ with InnoDB and enforced `CHECK`
 constraints. Runtime dependencies are `maatify/exceptions`,
-`maatify/shared-common`, and the exact `maatify/php-persistence 1.0.0-rc.1`
-trial. See [composer.json](composer.json)
+`maatify/shared-common`, and `maatify/php-persistence`. Published RC.2 requires
+the exact Persistence `1.0.0-rc.1` trial. The unreleased `main` branch requires
+`maatify/php-persistence:^1.1`. See [composer.json](composer.json)
 for the declared constraints and [local verification](CONTRIBUTING.md#local-verification)
 for the Composer and runtime checks.
 
@@ -87,12 +88,14 @@ That artifact has different PHP and Persistence requirements.
 ## Quick Usage
 
 Install the [Category schema](schema/README.md) in the Host database. Pass the
-Host's PDO and clock to the factory:
+Host's PDO and clock to the factory. This example uses the class names of the
+unreleased `main` branch. For RC.2, follow its
+[tag documentation](https://github.com/Maatify-ltd/php-category/tree/v1.0.0-rc.2):
 
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 
 $category = CategoryFactory::create($pdo, $clock);
 $categoryId = $category->categories()->create(new CreateCategoryCommand('clothing'));
@@ -120,12 +123,17 @@ fallback and Media Asset resolution are Host responsibilities.
 
 The Host owns the PDO connection, outer transaction, and clock. Services
 reuse that connection and preserve Host commit and rollback. The package
-classifies selected storage errors. Unclassified driver failures can
-propagate as `PDOException`; the Host maps errors to its transport or UI.
+classifies selected storage errors and marks its own exceptions with
+`CategoryExceptionInterface`. Persistence's `OrderingExecutionException` and
+`TransactionExecutionException`, and unclassified driver failures such as
+`PDOException`, propagate unchanged. After any of these, the Host must
+[check its transaction and connection](CATEGORY_PACKAGE_REFERENCE.md#persistence-contract)
+before reuse. The Host maps errors to its transport or UI.
 
 ## Documentation
 
 - [Consumer Usage Guide](docs/guides/USAGE_GUIDE.md)
+- [Migrating class names from RC.2](docs/guides/NAMESPACE_MIGRATION.md)
 - [Executable examples](examples/)
 - [Category Package Reference](CATEGORY_PACKAGE_REFERENCE.md)
 - [Schema setup](schema/README.md)

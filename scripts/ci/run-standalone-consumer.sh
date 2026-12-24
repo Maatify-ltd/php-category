@@ -52,9 +52,10 @@ jq -e '
   | select(all(.[]; .name != "maatify/persistence"))
   | .[]
   | select(.name == "maatify/php-persistence"
-      and .version == "v1.0.0-rc.1"
+      and (.version | test("^v?1\\.[0-9]+\\.[0-9]+$"))
       and ."installation-source" == "dist"
-      and .dist.reference == "34c3b874525d36ae064c162cdd553bc75d18772b")
+      and (.dist.reference // "") != ""
+      and .dist.reference == .source.reference)
   | {name, version, "installation-source", "dist-reference": .dist.reference}
 ' "$consumer_dir/vendor/composer/installed.json"
 if composer show --tree --working-dir="$consumer_dir" | grep -E -i '(^|[^[:alnum:]_])(adminkernel|admin-control-panel|catalog|slim|php-di)([^[:alnum:]_]|$)'; then

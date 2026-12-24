@@ -6,6 +6,7 @@ parameters:
     paths:
         - src
         - tests
+        - examples
     phpVersion: 80400
     reportUnmatchedIgnoredErrors: true
     bootstrapFiles:

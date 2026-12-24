@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Ordering\Command;
+namespace Maatify\Category\Category\Ordering\Command;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
@@ -13,7 +13,12 @@ final readonly class UpdateCategoryDisplayOrderCommand implements \JsonSerializa
     public int $categoryId;
     public int $displayOrder;
 
-    public function __construct(int|string $categoryId, int $displayOrder)
+    /**
+     * The position is one-based. A position after the last row in the scope selects the last position.
+     *
+     * @param int|string $categoryId
+     */
+    public function __construct(mixed $categoryId, int $displayOrder)
     {
         if ($displayOrder < 1) {
             throw CategoryInvalidArgumentException::invalidDisplayOrder($displayOrder);

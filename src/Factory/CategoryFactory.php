@@ -5,38 +5,38 @@ declare(strict_types=1);
 namespace Maatify\Category\Factory;
 
 use Closure;
-use Maatify\Category\Api\CategoryApi;
+use Maatify\Category\Category\Facade\CategoryApi;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
-use Maatify\Category\Content\Api\ContentApi;
-use Maatify\Category\Content\Infrastructure\PdoCategoryContentCommandRepository;
-use Maatify\Category\Content\Query\Infrastructure\PdoCategoryContentManagementReadQuery;
-use Maatify\Category\Content\Query\Infrastructure\PdoCategoryContentQueryReader;
-use Maatify\Category\Content\Query\Infrastructure\PdoCategoryContentReadQuery;
+use Maatify\Category\Content\Facade\ContentApi;
+use Maatify\Category\Content\Repository\Pdo\PdoCategoryContentCommandRepository;
+use Maatify\Category\Content\Query\Management\Repository\Pdo\PdoCategoryContentManagementReadQuery;
+use Maatify\Category\Content\Query\Repository\Pdo\PdoCategoryContentQueryReader;
+use Maatify\Category\Content\Query\Consumer\Repository\Pdo\PdoCategoryContentReadQuery;
 use Maatify\Category\Content\Service\ContentService;
-use Maatify\Category\ContentField\Api\ContentFieldApi;
-use Maatify\Category\ContentField\Infrastructure\PdoCategoryContentFieldCommandRepository;
-use Maatify\Category\ContentField\Query\Infrastructure\PdoCategoryContentFieldManagementReadQuery;
-use Maatify\Category\ContentField\Query\Infrastructure\PdoCategoryContentFieldQueryReader;
-use Maatify\Category\ContentField\Query\Infrastructure\PdoCategoryContentFieldReadQuery;
+use Maatify\Category\ContentField\Facade\ContentFieldApi;
+use Maatify\Category\ContentField\Repository\Pdo\PdoCategoryContentFieldCommandRepository;
+use Maatify\Category\ContentField\Query\Management\Repository\Pdo\PdoCategoryContentFieldManagementReadQuery;
+use Maatify\Category\ContentField\Query\Repository\Pdo\PdoCategoryContentFieldQueryReader;
+use Maatify\Category\ContentField\Query\Consumer\Repository\Pdo\PdoCategoryContentFieldReadQuery;
 use Maatify\Category\ContentField\Service\ContentFieldService;
 use Maatify\Category\Facade\CategoryFacade;
-use Maatify\Category\Facade\Contract\CategoryFacadeInterface;
-use Maatify\Category\ImageAssignment\Api\ImageAssignmentApi;
-use Maatify\Category\ImageAssignment\Infrastructure\PdoCategoryImageAssignmentCommandRepository;
-use Maatify\Category\ImageAssignment\Query\Infrastructure\PdoCategoryImageAssignmentManagementReadQuery;
-use Maatify\Category\ImageAssignment\Query\Infrastructure\PdoCategoryImageAssignmentQueryReader;
-use Maatify\Category\ImageAssignment\Query\Infrastructure\PdoCategoryImageAssignmentReadQuery;
+use Maatify\Category\Facade\CategoryFacadeInterface;
+use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApi;
+use Maatify\Category\ImageAssignment\Repository\Pdo\PdoCategoryImageAssignmentCommandRepository;
+use Maatify\Category\ImageAssignment\Query\Management\Repository\Pdo\PdoCategoryImageAssignmentManagementReadQuery;
+use Maatify\Category\ImageAssignment\Query\Repository\Pdo\PdoCategoryImageAssignmentQueryReader;
+use Maatify\Category\ImageAssignment\Query\Consumer\Repository\Pdo\PdoCategoryImageAssignmentReadQuery;
 use Maatify\Category\ImageAssignment\Service\ImageAssignmentService;
-use Maatify\Category\ImageRole\Api\ImageRoleApi;
-use Maatify\Category\ImageRole\Infrastructure\PdoCategoryImageRoleCommandRepository;
-use Maatify\Category\ImageRole\Query\Infrastructure\PdoCategoryImageRoleManagementReadQuery;
-use Maatify\Category\ImageRole\Query\Infrastructure\PdoCategoryImageRoleQueryReader;
+use Maatify\Category\ImageRole\Facade\ImageRoleApi;
+use Maatify\Category\ImageRole\Repository\Pdo\PdoCategoryImageRoleCommandRepository;
+use Maatify\Category\ImageRole\Query\Repository\Pdo\PdoCategoryImageRoleManagementReadQuery;
+use Maatify\Category\ImageRole\Query\Repository\Pdo\PdoCategoryImageRoleQueryReader;
 use Maatify\Category\ImageRole\Service\ImageRoleService;
-use Maatify\Category\Infrastructure\PdoCategoryCommandRepository;
-use Maatify\Category\Query\Infrastructure\PdoCategoryManagementReadQuery;
-use Maatify\Category\Query\Infrastructure\PdoCategoryQueryReader;
-use Maatify\Category\Query\Infrastructure\PdoCategoryReadQuery;
-use Maatify\Category\Service\CategoryService;
+use Maatify\Category\Category\Repository\Pdo\PdoCategoryCommandRepository;
+use Maatify\Category\Category\Query\Management\Repository\Pdo\PdoCategoryManagementReadQuery;
+use Maatify\Category\Category\Query\Repository\Pdo\PdoCategoryQueryReader;
+use Maatify\Category\Category\Query\Consumer\Repository\Pdo\PdoCategoryReadQuery;
+use Maatify\Category\Category\Service\CategoryService;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 use Maatify\SharedCommon\Contracts\ClockInterface;
@@ -60,13 +60,17 @@ final class CategoryFactory
     }
 
     /**
-     * Configures a lazy non-locking scope lookup for Image Assignment defaults.
+     * Configures a lazy non-locking lookup for Host transactions with an older snapshot.
+     *
+     * Image Assignment defaults use it to find their scope. Restores of a Category,
+     * Content Field, or Image Assignment use it to find the latest committed
+     * parent or owner, which they try to lock first. This does not guarantee the lock order.
      *
      * The Host provides a dedicated MySQL PDO to the same primary and schema,
      * with autocommit and exception mode enabled. All writes and locking reads
      * use the original Host PDO.
      *
-     * @param callable(): PDO $openScopeLookup Opens the lookup when the Host snapshot cannot find an assignment.
+     * @param callable(): PDO $openScopeLookup Opens the lookup on first use inside a Host transaction.
      */
     public static function forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup): CategoryFacadeInterface
     {
@@ -89,18 +93,18 @@ final class CategoryFactory
     {
         $transaction = new PdoTransactionRunner($pdo);
         $ordering = new ScopedOrderingManager();
-        $queryReader = new PdoCategoryQueryReader($pdo, $clock);
+        $queryReader = new PdoCategoryQueryReader($pdo, $clock, $scopeLookup);
         $visibleReader = new PdoCategoryReadQuery($pdo, $clock);
         $managementReader = new PdoCategoryManagementReadQuery($pdo, $clock);
         $contentQueryReader = new PdoCategoryContentQueryReader($pdo, $clock);
         $contentVisibleReader = new PdoCategoryContentReadQuery($pdo, $clock);
         $contentManagementReader = new PdoCategoryContentManagementReadQuery($pdo, $clock);
-        $contentFieldQueryReader = new PdoCategoryContentFieldQueryReader($pdo, $clock);
+        $contentFieldQueryReader = new PdoCategoryContentFieldQueryReader($pdo, $clock, $scopeLookup);
         $contentFieldVisibleReader = new PdoCategoryContentFieldReadQuery($pdo, $clock);
         $contentFieldManagementReader = new PdoCategoryContentFieldManagementReadQuery($pdo, $clock);
         $imageRoleQueryReader = new PdoCategoryImageRoleQueryReader($pdo, $clock);
         $imageRoleManagementReader = new PdoCategoryImageRoleManagementReadQuery($pdo, $clock);
-        $imageAssignmentQueryReader = new PdoCategoryImageAssignmentQueryReader($pdo, $clock);
+        $imageAssignmentQueryReader = new PdoCategoryImageAssignmentQueryReader($pdo, $clock, $scopeLookup);
         $imageAssignmentVisibleReader = new PdoCategoryImageAssignmentReadQuery($pdo, $clock);
         $imageAssignmentManagementReader = new PdoCategoryImageAssignmentManagementReadQuery($pdo, $clock);
 

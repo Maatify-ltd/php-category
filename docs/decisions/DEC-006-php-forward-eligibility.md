@@ -6,7 +6,8 @@
 |---|---|
 | Decision ID | DEC-006 |
 | Title | Allow forward PHP 8 Composer eligibility |
-| Status | ACTIVE |
+| Status | SUPERSEDED |
+| Superseded By | [DEC-010](DEC-010-technical-php-compatibility.md) |
 | Scope / Concern | Composer interpreter eligibility and Stable PHP qualification |
 | Decision Authority / Deciders | Project Owner, approving forward eligibility within PHP 8 |
 | Canonical Contract / Current Owner | [Composer manifest](../../composer.json) and [Category Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md#composer-and-platform-contract) |

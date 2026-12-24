@@ -11,7 +11,12 @@ final readonly class UpdateCategoryContentDescriptionCommand implements \JsonSer
 {
     public int $contentId;
 
-    public function __construct(int|string $contentId, public ?string $description)
+    /**
+     * A null description clears it.
+     *
+     * @param int|string $contentId
+     */
+    public function __construct(mixed $contentId, public ?string $description)
     {
         $this->contentId = (new CategoryIdDTO($contentId, 'contentId'))->value;
     }

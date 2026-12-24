@@ -11,7 +11,8 @@ final readonly class SoftDeleteCategoryContentFieldCommand implements \JsonSeria
 {
     public int $fieldId;
 
-    public function __construct(int|string $fieldId)
+    /** @param int|string $fieldId */
+    public function __construct(mixed $fieldId)
     {
         $this->fieldId = (new CategoryIdDTO($fieldId, 'fieldId'))->value;
     }

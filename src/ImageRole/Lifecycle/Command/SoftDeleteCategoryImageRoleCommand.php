@@ -11,7 +11,8 @@ final readonly class SoftDeleteCategoryImageRoleCommand implements \JsonSerializ
 {
     public int $roleId;
 
-    public function __construct(int|string $roleId)
+    /** @param int|string $roleId */
+    public function __construct(mixed $roleId)
     {
         $this->roleId = (new CategoryIdDTO($roleId, 'roleId'))->value;
     }

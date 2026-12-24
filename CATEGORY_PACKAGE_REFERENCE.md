@@ -115,6 +115,37 @@ concrete Roles. Rows within one scope sort by display order and identity. Existi
 must follow the [schema upgrade](schema/README.md#upgrade-an-existing-image-assignment-or-content-field-schema)
 before using the updated application.
 
+## Source topology
+
+```text
+Source Topology: Multi Domain
+
+Domains:
+- Category
+- Content
+- ContentField
+- ImageRole
+- ImageAssignment
+```
+
+`Maatify\Category\` maps to `src/`, and each path matches its namespace:
+
+- A Domain holds its capabilities, such as `Lifecycle`, `Ordering`, and `Query`,
+  and each capability holds its responsibilities, such as `Command`.
+- Responsibilities that serve several capabilities of one Domain sit directly in
+  it: `Facade`, `Service`, `Repository`, `Exception`, `DTO`, and `Enum`.
+- An interface sits beside the responsibility it describes. PDO implementations
+  sit in `Repository/Pdo/`.
+- `Query/Management` and `Query/Consumer` separate the two kinds of read.
+  Lookups that support mutations sit in `Query/Repository`. Image Roles have
+  only management reads, so their `Query` is not divided.
+- `Common`, `Exception`, `Facade`, and `Factory` directly under `src/` serve the
+  whole package.
+
+See [DEC-012](docs/decisions/DEC-012-source-topology.md), and
+[Migrating class names from RC.2](docs/guides/NAMESPACE_MIGRATION.md) for the
+old names.
+
 ## Runtime API
 
 The production namespace is `Maatify\Category\`.
@@ -122,14 +153,14 @@ The production namespace is `Maatify\Category\`.
 The public application entry point is `Maatify\Category\Factory\CategoryFactory`.
 The Host supplies its existing `PDO` connection and
 `Maatify\SharedCommon\Contracts\ClockInterface`; the Factory returns one
-`Maatify\Category\Facade\Contract\CategoryFacadeInterface`. The facade exposes domain APIs through
+`Maatify\Category\Facade\CategoryFacadeInterface`. The facade exposes domain APIs through
 `categories()`, `contents()`, `contentFields()`, `imageRoles()`, and
 `images()` (Image Assignments). Domain APIs preserve the existing consumer,
 management, transaction, ordering, and timestamp behavior.
 
 ### Status
 
-`Maatify\Category\Lifecycle\Enum\CategoryStatusEnum` is a string-backed enum with:
+`Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum` is a string-backed enum with:
 
 - `active`
 - `inactive`
@@ -223,14 +254,27 @@ atomic update. No generic or string-based field update exists.
 - `Maatify\Category\Factory\CategoryFactory::create(PDO $pdo, ClockInterface $clock):
   CategoryFacadeInterface` is the framework-neutral host-wiring entry point.
   It builds all PDO adapters, one shared transaction runner, and one shared
-  ordering manager around the supplied primitives.
+  ordering manager around the supplied primitives. The Host PDO must use
+  `PDO::ERRMODE_EXCEPTION`. The package does not check or change this mode, and
+  its error contract does not cover the silent or warning modes.
 - `CategoryFactory::forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup)`
-  returns the same facade with optional lazy scope discovery for Image Assignment
-  defaults. Use it when a Host transaction may have an older MySQL
+  returns the same facade with an optional lazy lookup. Image Assignment defaults
+  use it to discover their scope. Restoring a Category, Content Field, or Image
+  Assignment uses it to discover the parent or owner that it tries to lock
+  first. Use it when a Host transaction may have an older MySQL
   `REPEATABLE READ` snapshot. The callback provides a dedicated autocommit MySQL
   PDO connected to the same primary and schema, with exception mode enabled.
-  Only scope discovery uses this connection. All locks and writes stay on the
+  Only this discovery uses the connection. All locks and writes stay on the
   supplied Host PDO.
+- Restore lock order is preferred, not guaranteed, because discovery does not
+  lock the row. With `create()`, an older Host snapshot can hide the latest
+  committed parent or owner. `forHost()` finds that committed state, but it
+  cannot see a parent change left uncommitted by the Host transaction. With
+  either factory, the relation can change before the row is locked. The row can
+  then be locked before its current parent, or without its owner, which raises
+  the chance of a deadlock. Current reads on the Host PDO still validate a
+  Category's parent and allocate the position. The Host decides whether to
+  retry. See [DEC-008](docs/decisions/DEC-008-lifecycle-ordering.md).
 - `CategoryServiceInterface`/`CategoryService` own Category mutation
   orchestration and Category consumer/management reads only.
 - `ContentServiceInterface`/`ContentService` own Category Content mutation
@@ -276,9 +320,14 @@ atomic update. No generic or string-based field update exists.
 
 ### Complete public runtime inventory
 
-The following inventory is generated from the current `src/` tree and is the
-current v1 public API surface. Concrete PDO adapters are public host-wiring classes;
-their public methods implement the corresponding contracts below.
+The following inventory covers the current `src/` tree and is the public API
+surface. Concrete PDO adapters are public host-wiring classes; their public
+methods implement the corresponding contracts below.
+
+The helpers in `Maatify\Category\Common\Repository\Pdo` are internal:
+`PdoCategoryOrderingScope`, `PdoCategoryOwnerLookup`,
+`PdoCategoryRestoredPosition`, `PdoReadQuerySupport`, and `PdoStorageInteger`.
+They support the adapters and can change without notice.
 
 #### Commands and constructors
 
@@ -326,6 +375,17 @@ UpdateCategoryContentFieldDisplayOrderCommand(string|int $fieldId,
 SoftDeleteCategoryContentFieldCommand(string|int $fieldId)
 RestoreCategoryContentFieldCommand(string|int $fieldId)
 ```
+
+A `string|int` identity accepts a positive integer or its canonical decimal
+string. The PHP parameter itself is declared `mixed`, so the package also
+rejects booleans, floats, and other types when the calling file does not use
+strict types. Every rejected identity throws `CategoryInvalidArgumentException`.
+The same rule applies to `CategoryIdDTO`, `CategoryImageAssignmentScopeDTO`,
+and `CategoryImageAssignmentRoleFilterDTO::forRole()`.
+
+Methods that declare an `int` identity, such as the read methods, do not give
+this guarantee. When the calling file does not use strict types, PHP can convert
+a boolean or a float to an integer before the package receives it.
 
 Commands are `final readonly` and implement `JsonSerializable`. Category code,
 content `categoryId`, and content `languageCode` are not mutable through
@@ -395,8 +455,11 @@ CategoryContentFieldListCriteriaDTO(?int $categoryId = null,
 ```
 
 All DTOs and collections are `final readonly` and `JsonSerializable`;
-collections also implement typed `IteratorAggregate` and `Countable`. The six
-criteria DTOs reject limits outside `1..100`.
+collections also implement typed `IteratorAggregate` and `Countable`, and provide
+`isEmpty(): bool`. The six criteria DTOs reject limits outside `1..100` and
+expose the bounds as `DEFAULT_MAX_RESULTS` and `MAX_MAX_RESULTS`.
+`CategoryImageRoleDTO::assertValidRoleKey(string $roleKey): void` rejects a blank
+key or one longer than `CategoryImageRoleDTO::MAX_ROLE_KEY_LENGTH` (100).
 
 #### Enums
 
@@ -412,17 +475,20 @@ CategoryImageAssignmentRoleFilterModeEnum: OMITTED = 'omitted',
                                            CONCRETE = 'concrete'
 ```
 
+`CategoryContentFieldFormatEnum::assertValue(string $value): void` rejects a value
+that is not valid JSON when the format is `JSON`.
+
 #### Public contracts and method signatures
 
 ```text
-CategoryFacadeInterface [Maatify\Category\Facade\Contract; src/Facade/Contract]
+CategoryFacadeInterface [Maatify\Category\Facade; src/Facade]
   categories(): CategoryApiInterface
   contents(): ContentApiInterface
   contentFields(): ContentFieldApiInterface
   imageRoles(): ImageRoleApiInterface
   images(): ImageAssignmentApiInterface
 
-CategoryApiInterface [Maatify\Category\Api; src/Category/Api]
+CategoryApiInterface [Maatify\Category\Category\Facade; src/Category/Facade]
   create(CreateCategoryCommand): int
   move(MoveCategoryCommand): void
   softDelete(SoftDeleteCategoryCommand): void
@@ -574,6 +640,7 @@ CategoryQueryReaderInterface [internal mutation-support port]
   findActiveByIdForUpdate(int): ?CategoryDTO
   findByIdForUpdate(int): ?CategoryDTO
   hasNonDeletedChildrenForUpdate(int): bool
+  findParentIdForRestore(int): ?int
 
 CategoryContentQueryReaderInterface
   findContentById(int): ?CategoryContentDTO
@@ -585,10 +652,12 @@ CategoryImageRoleQueryReaderInterface
 CategoryImageAssignmentQueryReaderInterface
   findImageAssignmentById(int): ?CategoryImageAssignmentDTO
   findImageAssignmentByIdForUpdate(int): ?CategoryImageAssignmentDTO
+  findImageAssignmentOwnerIdForRestore(int): ?int
 
 CategoryContentFieldQueryReaderInterface
   findContentFieldById(int): ?CategoryContentFieldDTO
   findContentFieldByIdForUpdate(int): ?CategoryContentFieldDTO
+  findContentFieldOwnerIdForRestore(int): ?int
 
 TransactionRunnerInterface (from maatify/php-persistence)
   run(callable $callback): mixed
@@ -638,27 +707,41 @@ ImageAssignmentService(CategoryImageAssignmentCommandRepositoryInterface,
                        TransactionRunnerInterface,
                        ClockInterface)
 
+CategoryFacade(CategoryApiInterface, ContentApiInterface, ContentFieldApiInterface,
+               ImageRoleApiInterface, ImageAssignmentApiInterface)
+CategoryApi(CategoryServiceInterface)
+ContentApi(ContentServiceInterface)
+ContentFieldApi(ContentFieldServiceInterface)
+ImageRoleApi(ImageRoleServiceInterface)
+ImageAssignmentApi(ImageAssignmentServiceInterface)
+
 PdoCategoryCommandRepository(PDO, ScopedOrderingManager)
 PdoCategoryContentCommandRepository(PDO)
 PdoCategoryImageRoleCommandRepository(PDO)
-PdoCategoryImageAssignmentCommandRepository(PDO, ScopedOrderingManager)
+PdoCategoryImageAssignmentCommandRepository(PDO, ScopedOrderingManager, ?Closure $scopeLookup = null)
 PdoCategoryContentFieldCommandRepository(PDO, ScopedOrderingManager)
-PdoCategoryQueryReader(PDO, ClockInterface)
+PdoCategoryQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryReadQuery(PDO, ClockInterface)
 PdoCategoryManagementReadQuery(PDO, ClockInterface)
 PdoCategoryContentQueryReader(PDO, ClockInterface)
 PdoCategoryContentReadQuery(PDO, ClockInterface)
 PdoCategoryContentManagementReadQuery(PDO, ClockInterface)
-PdoCategoryContentFieldQueryReader(PDO, ClockInterface)
+PdoCategoryContentFieldQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryContentFieldReadQuery(PDO, ClockInterface)
 PdoCategoryContentFieldManagementReadQuery(PDO, ClockInterface)
 PdoCategoryImageRoleQueryReader(PDO, ClockInterface)
 PdoCategoryImageRoleManagementReadQuery(PDO, ClockInterface)
-PdoCategoryImageAssignmentQueryReader(PDO, ClockInterface)
+PdoCategoryImageAssignmentQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryImageAssignmentReadQuery(PDO, ClockInterface)
 PdoCategoryImageAssignmentManagementReadQuery(PDO, ClockInterface)
 PdoTransactionRunner(PDO) [Host wiring from maatify/php-persistence]
 ```
+
+Each API class implements its `*ApiInterface` and delegates to the matching service
+contract: `CategoryServiceInterface`, `ContentServiceInterface`,
+`ContentFieldServiceInterface`, `ImageRoleServiceInterface`, or
+`ImageAssignmentServiceInterface`. A service contract declares the same methods and
+signatures as its API interface.
 
 The concrete adapters implement the public contracts listed above and contain
 no Host framework/container bindings.
@@ -787,10 +870,18 @@ ancestor path to be active and non-deleted.
   together; typed `updateName()` and `updateDescription()` operations preserve
   the other field by locking the current row and delegating the same full-form
   write.
+- Content language identity follows MySQL `utf8mb4_unicode_ci` equality. SQL
+  `NULL` stays distinct from every non-null language, including a value with no
+  collation weight.
 - Content creation rejects an existing identity, including a soft-deleted
   row; restoration reuses that same identity.
 - Parent movement rejects direct self-parenting and every indirect cycle,
   including `A → B → C → A`.
+- A Category moved to a different parent takes the position after the last
+  non-deleted sibling there. Moving it to its current parent keeps its position.
+- Restoring a Category requires its parent, when it has one, to be non-deleted;
+  an inactive parent is allowed. Otherwise `CategoryNotFoundException` reports
+  the parent identity.
 - Soft delete is rejected while a Category has non-deleted children.
 - Image Role `role_key` is immutable and globally unique, including after soft
   deletion; restoration preserves the Role identity and status.
@@ -818,7 +909,10 @@ ancestor path to be active and non-deleted.
   same atomic update, so no independent format/value mutation can violate the
   format invariant.
 - Content Field ordering is independent per Category and exact scope, uses
-  explicit reorder commands, and is stable across soft delete/restore.
+  explicit reorder commands, and is unchanged by soft deletion.
+- A restored Category, Image Assignment, or Content Field returns to its stored
+  position while no non-deleted row in its scope holds it. Otherwise it takes
+  the position after the last non-deleted row.
 - Restore reuses the same Category, Content, Image Role, Image Assignment, or
   Content Field identity.
 - Every mutation updates `updated_at` using the Host-provided `ClockInterface`.
@@ -867,6 +961,34 @@ filter or `::forRole($roleId)` for one concrete Role. Image Role reads are
 management-only and are exposed by `imageRoles()`; they are not part of
 `categories()` or any consumer visibility API.
 
+## Operational reads
+
+The package is **In Scope** for operational reads because it owns persisted
+domain state: the lifecycle, status, order, and scope of Categories, Content,
+Content Fields, Image Roles, and Image Assignments. The management reads are the
+operational read contract. There is no separate reporting API.
+
+| State | Filters |
+| --- | --- |
+| Categories | Status, deleted state, code search, and all, root, or direct children |
+| Content | Category and deleted state |
+| Content Fields | Category, key, exact scope, and deleted state |
+| Image Roles | Status and deleted state |
+| Image Assignments | Category, exact scope, Role, and deleted state |
+
+Each management pagination method also returns `total` and `filtered` counts, so
+a Host can count rows by any supported filter without querying package tables.
+Management reads never change state.
+
+These dimensions are not supported:
+
+- Grouped counts, such as Categories per status in one call.
+- Time windows over the creation, update, or deletion timestamps.
+- An audit history of changes. Rows keep only their latest timestamps.
+
+Host data, such as media details, actors, and language names, stays outside these
+reads. The Host combines it with the returned identities.
+
 ## Persistence contract
 
 The canonical schema is [`schema/category.sql`](schema/category.sql). It owns
@@ -880,9 +1002,10 @@ exactly five tables:
 
 The schema uses InnoDB, `utf8mb4`, `ON DELETE RESTRICT`, `ON UPDATE RESTRICT`,
 stable unique keys, status/language/platform/Role `CHECK` enforcement, and
-package-owned self-parent triggers. A stored generated language identity maps
-NULL to one uniqueness value, so MySQL enforces both the single unlocalized
-row and the per-language uniqueness. Content Fields use generated
+package-owned self-parent triggers. A stored generated language identity gives
+NULL its own uniqueness value, so MySQL enforces both the single unlocalized
+row and the per-language uniqueness. Existing installations need the
+[Content schema upgrade](schema/README.md#upgrade-an-existing-category-content-schema). Content Fields use generated
 NULL-normalized language/platform identities for their own immutable
 four-part identity and generated exact-scope ordering keys for locking and
 ordering. Image Assignments use generated NULL-normalized Role/language/platform
@@ -909,13 +1032,41 @@ as values, but does not own timezone policy; the Host provides the Clock and its
 timezone.
 
 Display-order creation and mutations consume the published
-`maatify/php-persistence 1.0.0-rc.1` Ordering API, including nullable root
+`maatify/php-persistence:^1.1` Ordering API, including nullable root
 scopes and atomic `updated_at` mutation. Creation retains the existing scope
 lock and delegates allocation to the shared current-read allocator inside the
 application transaction. A direct adapter invocation outside a transaction can
 still use the plain read. Concurrent direct writes require caller-side
-serialization. The shared Ordering manager uses an operation-local savepoint
+serialization. A Category move to a different parent and every restoration of
+an ordered row lock the target scope and read it with current reads. The shared
+Ordering manager uses an operation-local savepoint
 for reorder writes inside a Host-owned transaction.
+
+Shared Ordering failures keep their Persistence exception types. Position
+allocation inside a transaction raises
+`Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException` with
+`TAIL_READ_LIMIT_EXCEEDED` metadata when the scope tail does not stabilize
+within 64 locking reads.
+
+A reorder also fails when its transaction or savepoint cannot be settled.
+Category does not wrap these failures:
+
+- `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException`
+  reports a transaction or savepoint call that PDO rejected by return value, a Host
+  transaction found inactive when the savepoint opens, or an owned rollback that
+  could not be confirmed.
+- A throwable raised by the driver propagates unchanged, usually as a
+  `PDOException`.
+- When an earlier statement already failed, that original failure is thrown.
+  Cleanup is best effort, and its own failure is not reported.
+
+The Host owns the decision to commit or roll back its transaction, but that
+ownership does not guarantee that the transaction or connection is still usable.
+A deadlock, for example, can end the whole Host transaction on the server. After
+any of these failures, the Host must check and resolve the state of both before
+reusing the PDO. If it cannot establish that state, it should discard the
+connection. The [Persistence Ordering contract](https://github.com/Maatify-ltd/php-persistence/blob/v1.1.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#54-scopedorderingmanager)
+defines the underlying behavior.
 
 Default assignment and clearing use the same shared transaction runner and PDO
 instance. The write adapter locks every row in the target generated exact
@@ -928,7 +1079,7 @@ Each domain service wraps its orchestrated mutations with the shared
 `TransactionRunnerInterface`. `CategoryFactory` provides
 `PdoTransactionRunner` using the Host's PDO for Category writes, locking reads,
 and Ordering operations. The optional lookup in `forHost()` is a non-locking
-read for Image Assignment defaults. When the Host already owns a transaction
+read for Image Assignment defaults and for choosing the first lock of a restore. When the Host already owns a transaction
 on the main PDO, the shared runner participates and the Host retains commit
 and rollback ownership. Category does not provide a
 local transaction implementation.
@@ -936,22 +1087,39 @@ local transaction implementation.
 Repository adapters classify selected database failures. Known duplicate-key
 failures are translated into the relevant package-owned `AlreadyExistsException`;
 other database failures that are not explicitly classified may propagate as
-`PDOException`. Package-owned storage/hydration validation failures use the
-appropriate `CategoryPersistenceException` hierarchy.
+`PDOException`.
+
+Invalid stored values fail in two ways. A value that cannot be read as its
+column type, such as an unknown status or a malformed timestamp, throws
+`CategoryPersistenceException`. A readable value that breaks a rule of a package
+DTO, such as a blank Content name or a position below 1, throws
+`CategoryInvalidArgumentException`.
+
+Stored and generated integers are checked before use. A malformed value, or a
+`BIGINT UNSIGNED` key above `PHP_INT_MAX`, throws `CategoryPersistenceException`
+instead of becoming another identity.
+
+A command repository's `updateDisplayOrder()` returns `false` only when no
+non-deleted row matches, which the service reports as the relevant `NotFound`
+exception. A row that exists but whose position was not written throws
+`CategoryPersistenceException`.
 
 ## Composer and platform contract
 
 The package is `maatify/php-category`, type `library`, under the
 `Maatify\Category\` PSR-4 namespace. Its direct runtime requirements are PHP
-`>=8.4.27 <8.5 || >=8.5.12 <9.0`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
-`ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:1.0.0-rc.1`,
-and `maatify/shared-common:^1.0`. These requirements describe the `v1.0.0-rc.2`
-artifact.
+`^8.4`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
+`ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:^1.1`,
+and `maatify/shared-common:^1.0`. These requirements describe the unreleased
+`main` branch. The published `v1.0.0-rc.2` artifact requires PHP
+`>=8.4.27 <8.5 || >=8.5.12 <9.0` and exactly
+`maatify/php-persistence:1.0.0-rc.1`.
 The [previously published Category RC.1](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.1)
 retains the PHP constraint and Persistence dependency recorded at its tag.
-The compatibility matrix covers Stable PHP 8.4 and 8.5. Later PHP 8 minors
-are forward-eligible in Composer and require Stable qualification before
-support is claimed. Development tools are declared separately in `require-dev`. The reusable
+The compatibility matrix covers Stable PHP 8.4, 8.5, and 8.6. Later PHP 8 minors
+are forward-eligible in Composer and must pass that matrix before support is
+claimed. The PHP range states technical compatibility; the Host chooses and
+patches its runtime. Development tools are declared separately in `require-dev`. The reusable
 library does not commit `composer.lock`.
 
 The package's storage contract is MySQL `8.0.16+` with InnoDB, `utf8mb4`, and
@@ -1024,11 +1192,12 @@ The package must pass, where applicable:
   the `CategoryFacade`, and all five Domain APIs
 - Public `src/` inventory reconciliation and stale API/alias sweep
 
-The integration suite is configured with `CATEGORY_TEST_DSN`,
-`CATEGORY_TEST_DB_USER`, and `CATEGORY_TEST_DB_PASSWORD`. For local runs,
-copy `env.testing.example` to the ignored `env.testing`; the PHPUnit bootstrap
-loads those values as defaults and preserves any externally injected values,
-including CI's isolated MySQL configuration.
+`composer test:integration` and `composer test` start a disposable MySQL through
+the repository orchestration and remove it afterwards. The orchestration sets
+`CATEGORY_TEST_DSN`, `CATEGORY_TEST_DB_USER`, and `CATEGORY_TEST_DB_PASSWORD`.
+To run PHPUnit directly against another disposable test database, copy
+`env.testing.example` to the ignored `env.testing`; the PHPUnit bootstrap loads
+those values as defaults and preserves any externally injected values.
 
 ## Non-goals and staged work
 

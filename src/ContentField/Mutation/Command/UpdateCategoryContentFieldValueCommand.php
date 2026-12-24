@@ -10,13 +10,15 @@ use Maatify\Category\Common\DTO\CategoryIdDTO;
  * Validated inline mutation for changing a Content Field value.
  *
  * The service preserves the stored format and delegates format/value together
- * to the existing atomic full update operation.
+ * to the existing atomic full update operation. That step, not this command,
+ * checks the value against the stored format.
  */
 final readonly class UpdateCategoryContentFieldValueCommand implements \JsonSerializable
 {
     public int $fieldId;
 
-    public function __construct(int|string $fieldId, public string $value)
+    /** @param int|string $fieldId */
+    public function __construct(mixed $fieldId, public string $value)
     {
         $this->fieldId = (new CategoryIdDTO($fieldId, 'fieldId'))->value;
     }

@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Service\Support;
 
 use DateTimeImmutable;
-use Maatify\Category\Contract\CategoryCommandRepositoryInterface;
-use Maatify\Category\Hierarchy\Command\MoveCategoryCommand;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Lifecycle\Command\RestoreCategoryCommand;
-use Maatify\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Repository\CategoryCommandRepositoryInterface;
+use Maatify\Category\Category\Hierarchy\Command\MoveCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\RestoreCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 
 /** @internal Test-only in-memory category command port. */
 final class InMemoryCategoryCommandRepository implements CategoryCommandRepositoryInterface

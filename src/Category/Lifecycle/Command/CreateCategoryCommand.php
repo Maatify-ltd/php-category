@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Lifecycle\Command;
+namespace Maatify\Category\Category\Lifecycle\Command;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 
 /**
@@ -20,9 +20,14 @@ final readonly class CreateCategoryCommand implements \JsonSerializable
     public ?int $parentId;
     public CategoryStatusEnum $status;
 
+    /**
+     * The code must be nonblank and at most 100 characters. A null parent creates a root Category.
+     *
+     * @param int|string|null $parentId
+     */
     public function __construct(
         string $code,
-        int|string|null $parentId = null,
+        mixed $parentId = null,
         CategoryStatusEnum $status = CategoryStatusEnum::ACTIVE,
     ) {
         if (trim($code) === '') {

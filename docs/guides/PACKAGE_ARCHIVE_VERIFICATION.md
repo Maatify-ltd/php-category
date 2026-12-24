@@ -18,32 +18,93 @@ each passing comparison and exits nonzero if a file is missing, additional,
 or different. Record the SHA, both command results, and the CI run alongside
 release qualification evidence.
 
-## Prepared RC.2 verification
+## Historical RC.2 verification
 
-Run the structural comparison, pre-publication presentation checks, and clean
-Composer installation probe against the immutable RC.2 release commit. The
-tag preserves the qualified candidate content and its undated CHANGELOG entry.
+This check repeats the structural comparison, the pre-publication presentation
+checks, and the clean Composer installation probe on the published RC.2 content. It
+is historical evidence and does not qualify a new release. RC.2 keeps its own
+verifier, which checks the exact Persistence RC required by that release.
+
+Use a new clone of the `v1.0.0-rc.2` tag without any other files, including ignored
+ones, and run the command from its root:
 
 ```bash
-candidate=077e5693aec227a1b2551f18f0cef0b2a4db4987
-bash scripts/ci/check-package-archives.sh "$candidate" --release-candidate 1.0.0-rc.2
+(
+    set -euo pipefail
+    unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+    unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_REPLACE_REF_BASE
+    export GIT_NO_REPLACE_OBJECTS=1
+    candidate=077e5693aec227a1b2551f18f0cef0b2a4db4987
+    test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+    test "$(git rev-parse --verify --quiet 'refs/tags/v1.0.0-rc.2^{commit}')" = "$candidate"
+    test "$(git rev-parse --verify 'HEAD^{commit}')" = "$candidate"
+    checkout_changes=$(git status --porcelain --untracked-files=all --ignored=matching)
+    test -z "$checkout_changes"
+
+    # Git status can hide a changed file, so compare every file with its committed content.
+    git ls-tree -r -z "$candidate" |
+        while IFS= read -r -d '' entry; do
+            metadata=${entry%%$'\t'*}
+            file=${entry#*$'\t'}
+            test -f "$file"
+            test ! -L "$file"
+            test "$(git hash-object --no-filters -- "$file")" = "${metadata##* }"
+            case "${metadata%% *}" in
+                100644) test ! -x "$file" ;;
+                100755) test -x "$file" ;;
+                *) exit 1 ;;
+            esac
+        done
+
+    bash scripts/ci/check-package-archives.sh "$candidate" --release-candidate 1.0.0-rc.2
+)
 ```
 
-CI invokes `--verify-prepared`. It reads the undated candidate version from
-the specified commit's CHANGELOG and runs only the structural comparison when
-there is no undated candidate.
+The verifier runs only when the tag, the checked-out commit, and the content and
+executable state of every file match the qualified commit. Any other local file, or
+a Git error, also stops the command.
 
-The qualification probe inspects the local Category TAR through synthetic
-Composer metadata and resolves the pinned Persistence RC from its published
-distribution. The exact RC.2 `main` SHA passed Full Applicable CI, both archive
-checks, and review of the release presentation and Composer requirements.
+The exact RC.2 `main` SHA passed Full Applicable CI, both archive checks, and review
+of the release presentation and Composer requirements.
 [RC.2 qualification evidence in PR #71](https://github.com/Maatify-ltd/php-category/pull/71#issuecomment-6901230691).
 
-The current CI matrix verifies Stable PHP 8.4 and 8.5. Before qualifying a
-release that admits a later PHP 8 minor that has reached Stable, verify the
-actual Stable patch against [official PHP release and security evidence](https://www.php.net/releases/),
-run the applicable compatibility matrix, and record the PHP version, official
-evidence, and test results on the candidate SHA. Simulated Composer probes cover
+## Prepared release verification
+
+CI invokes `--verify-prepared`. It reads the undated version from the specified
+commit's CHANGELOG and runs only the structural comparison when there is none. The
+version can be a release candidate, such as `1.0.0-rc.3`, or a Stable release, such
+as `1.0.0`. Pass `--release-candidate <version>` to check one exact version of
+either kind.
+
+The prepared README, CHANGELOG, and SECURITY files must show that exact version. A
+release candidate is listed in SECURITY as `Prepared Release Candidate`, and its
+installation command can use `@RC`. A Stable release is listed as
+`Prepared Stable Release` without a stability flag. Until the first Stable release
+is published, SECURITY keeps `Stable release lines` as `None`.
+
+The check covers the release presentation obligations as follows. A passing command
+does not replace the Lead review.
+
+| Obligation | Checked by the command | Lead review |
+| --- | --- | --- |
+| `RP-MANIFEST` | Package identity, license, and Persistence range | — |
+| `RP-FILES` | Every tracked distribution file in both archives | — |
+| `RP-DIST` | Both archives match the commit, and Composer installs the candidate | — |
+| `RP-CL-STRUCT` | One undated section for the version, in first position | — |
+| `RP-ID-TARGET` | README Version badge | Required |
+| `RP-INSTALL` | One README installation command for the version | Required |
+| `RP-SEC-LIFECYCLE` | SECURITY state of the version and of the Stable lines | Required |
+| `RP-NO-FALSE-PUB` | — | Required |
+| `RP-TIME-SCOPE` | — | Required |
+| `RP-CL-SEMANTIC` | — | Required |
+
+The qualification probe inspects the local Category TAR through synthetic
+Composer metadata and resolves Persistence from its published distribution.
+
+The current CI matrix verifies Stable PHP 8.4, 8.5, and 8.6. Before qualifying a
+release that admits a later PHP 8 minor that has reached Stable, add that minor
+to the compatibility matrix and record the actual PHP version and test results
+on the candidate SHA. Simulated Composer probes cover
 the eligibility range. A PHP prerelease can provide exploratory results.
 
 ## Published artifact verification

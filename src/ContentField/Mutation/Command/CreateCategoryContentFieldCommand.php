@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Maatify\Category\ContentField\Mutation\Command;
 
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\Common\DTO\CategoryIdDTO;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 
 /** Validated command for creating a Host-defined Category Content Field. */
@@ -18,9 +18,13 @@ final readonly class CreateCategoryContentFieldCommand implements \JsonSerializa
     public ?string $languageCode;
     public ?string $platform;
 
-    /** Requires a nonblank bounded field key and a value matching the format in the exact nullable scope. */
+    /**
+     * Requires a nonblank bounded field key and a value matching the format in the exact nullable scope.
+     *
+     * @param int|string $categoryId
+     */
     public function __construct(
-        int|string $categoryId,
+        mixed $categoryId,
         string $fieldKey,
         ?string $languageCode,
         ?string $platform,

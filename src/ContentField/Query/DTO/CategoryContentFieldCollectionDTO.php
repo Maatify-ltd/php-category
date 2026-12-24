@@ -8,8 +8,11 @@ use ArrayIterator;
 use Countable;
 use IteratorAggregate;
 
-/** Typed Category Content Field query result collection. */
-/** @implements IteratorAggregate<int, CategoryContentFieldDTO> */
+/**
+ * Typed Category Content Field query result collection.
+ *
+ * @implements IteratorAggregate<int, CategoryContentFieldDTO>
+ */
 final readonly class CategoryContentFieldCollectionDTO implements IteratorAggregate, Countable, \JsonSerializable
 {
     /** @param list<CategoryContentFieldDTO> $items */

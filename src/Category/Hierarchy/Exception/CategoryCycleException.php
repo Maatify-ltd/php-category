@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Hierarchy\Exception;
+namespace Maatify\Category\Category\Hierarchy\Exception;
 
 use Maatify\Category\Exception\CategoryExceptionInterface;
 use Maatify\Exceptions\Exception\BusinessRule\BusinessRuleMaatifyException;

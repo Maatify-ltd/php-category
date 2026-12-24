@@ -5,6 +5,76 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** 82 classes published in RC.2 move to new namespaces. The move
+  itself does not change short names, methods, the schema, or stored data. Hosts
+  must update imports, names stored as strings, and PHP-serialized values. There
+  are no aliases. See the [name map](docs/guides/NAMESPACE_MIGRATION.md).
+- Require PHP `^8.4` in place of the security patch floors in RC.2. CI now also
+  covers PHP 8.6. Every PHP version that RC.2 admits remains eligible. The Host
+  remains responsible for running a patched PHP version.
+- **Breaking:** Require `maatify/php-persistence:^1.1` in place of the exact
+  `1.0.0-rc.1` trial. Hosts must remove the direct RC requirement and stability
+  allowance that the RC.2 installation command added. Published RC.2 keeps the
+  dependency recorded at its tag.
+- **Breaking:** Reordering and position allocation follow the Persistence
+  Stable contract. Position allocation inside a transaction stops after 64
+  locking tail reads with the shared `OrderingExecutionException`. A reorder whose transaction or
+  savepoint cannot be settled throws `TransactionExecutionException` or the
+  original driver failure. The Host must then check its transaction and
+  connection before reuse, as described in the
+  [persistence contract](CATEGORY_PACKAGE_REFERENCE.md#persistence-contract).
+- **Breaking:** Shared `SortDirectionEnum` cases are named `Asc` and
+  `Desc`. The `ASC` and `DESC` aliases and the backing values still work. Code that reads case names
+  or stores PHP-serialized enum values must be updated.
+- **Breaking:** Restoring a Category under a soft-deleted parent now throws
+  `CategoryNotFoundException`. Restore the parent first.
+- **Breaking:** Moving a Category to a different parent now places it after the
+  last sibling there instead of keeping its former position number.
+- **Breaking:** Restoring a Category, Content Field, or Image Assignment whose
+  position was taken now places it last in its scope. A free position is kept.
+- `CategoryFactory::forHost()` also uses its lookup connection when restoring
+  inside a Host transaction, to discover the latest committed parent or owner,
+  which the restore tries to lock first.
+- **Breaking:** The Category, Content Field, and Image Assignment mutation query
+  reader ports each gain a lookup method used by restoration. Custom
+  implementations must add it.
+- **Breaking:** Command and DTO inputs that accept an integer or string identity
+  now reject every other type with `CategoryInvalidArgumentException`. Methods
+  that declare an `int` identity, such as reads, are unchanged.
+  Callers without strict types previously had such values converted to an ID,
+  and callers with strict types received a `TypeError`.
+- **Breaking:** The `updateDisplayOrder()` method of the command repository ports
+  returns `false` only for a missing or deleted row. Custom implementations must
+  throw when an existing row's position could not be written.
+- Document that the Host PDO must use `PDO::ERRMODE_EXCEPTION`.
+- Category Content uses the language identity already used by Image Assignments
+  and Content Fields. Existing installations must follow the
+  [Content schema upgrade](schema/README.md#upgrade-an-existing-category-content-schema).
+
+### Fixed
+
+- The Composer author email is `support@maatify.dev`.
+- The public API and service contracts document the failures of every mutation,
+  including storage and transaction failures. Host static analysis no longer
+  reports a valid `catch` for those failures as unreachable. Source comments
+  also state sort keys, page sizes, one-based positions, and null criteria.
+- Moves and restorations no longer leave two rows on one position, which could
+  make a later reorder report success without changing the order. Existing ties
+  need the [optional repair](schema/README.md#repair-positions-tied-by-an-earlier-version).
+- Setting an Image Role to its current status now succeeds inside an older Host
+  snapshot instead of throwing `CategoryImageRoleNotFoundException`.
+- Localized Content whose language has no collation weight no longer conflicts
+  with unlocalized Content.
+- Stored or generated integers that are malformed or exceed the PHP integer
+  range now throw `CategoryPersistenceException`. They were previously converted
+  to another number, so a create could return the wrong ID.
+- A reorder whose position was not written now throws
+  `CategoryPersistenceException` instead of reporting the existing row as missing.
+
 ## [1.0.0-rc.2] - 2026-11-15
 
 ### Changed
@@ -113,5 +183,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `PdoTransactionRunner` with the same PDO used by Category persistence;
   caller-owned outer transactions remain Host-owned.
 
+[Unreleased]: https://github.com/Maatify-ltd/php-category/compare/v1.0.0-rc.2...HEAD
 [1.0.0-rc.2]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.1

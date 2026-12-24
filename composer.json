@@ -17,7 +17,7 @@
   "authors": [
     {
       "name": "Maatify",
-      "email": "support@maatify.com",
+      "email": "support@maatify.dev",
       "homepage": "https://maatify.dev"
     }
   ],
@@ -25,6 +25,52 @@
     "issues": "https://github.com/Maatify-ltd/php-category/issues",
     "source": "https://github.com/Maatify-ltd/php-category",
     "security": "https://github.com/Maatify-ltd/php-category/security/policy"
+  },
+  "autoload": {
+    "psr-4": {
+      "Maatify\\Category\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Maatify\\Category\\Tests\\": "tests/"
+    }
+  },
+  "require": {
+    "ext-ctype": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "maatify/exceptions": "^1.0",
+    "maatify/php-persistence": "^1.1",
+    "maatify/shared-common": "^1.0",
+    "php": "^8.4"
+  },
+  "require-dev": {
+    "php-cs-fixer/shim": "^3.95",
+    "phpstan/phpstan": "^2.2",
+    "phpunit/phpunit": "^12.5"
+  },
+  "scripts": {
+    "analyse": "phpstan analyse src tests examples --level=max --memory-limit=256M",
+    "check:style": "php-cs-fixer check --config=.php-cs-fixer.dist.php",
+    "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
+    "test": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash scripts/ci/with-category-mysql.sh phpunit"
+    ],
+    "test:unit": "phpunit --testsuite unit",
+    "test:integration": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash scripts/ci/with-category-mysql.sh phpunit --testsuite integration"
+    ]
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true,
+    "platform": {
+      "php": "8.4.0"
+    }
   },
   "archive": {
     "exclude": [
@@ -39,56 +85,6 @@
       "/vendor",
       ".DS_Store"
     ]
-  },
-  "autoload": {
-    "psr-4": {
-      "Maatify\\Category\\": "src/Category/",
-      "Maatify\\Category\\Common\\": "src/Common/",
-      "Maatify\\Category\\Content\\": "src/Content/",
-      "Maatify\\Category\\ContentField\\": "src/ContentField/",
-      "Maatify\\Category\\Facade\\": "src/Facade/",
-      "Maatify\\Category\\Factory\\": "src/Factory/",
-      "Maatify\\Category\\ImageAssignment\\": "src/ImageAssignment/",
-      "Maatify\\Category\\ImageRole\\": "src/ImageRole/"
-    }
-  },
-  "autoload-dev": {
-    "psr-4": {
-      "Maatify\\Category\\Tests\\": "tests/"
-    }
-  },
-  "require": {
-    "ext-ctype": "*",
-    "ext-mbstring": "*",
-    "ext-pdo": "*",
-    "ext-pdo_mysql": "*",
-    "maatify/exceptions": "^1.0",
-    "maatify/php-persistence": ">=1.0.0-rc.1 <=1.0.0-rc.1",
-    "maatify/shared-common": "^1.0",
-    "php": ">=8.4.27 <8.5 || >=8.5.12 <9.0"
-  },
-  "require-dev": {
-    "php-cs-fixer/shim": "^3.95",
-    "phpstan/phpstan": "^2.2",
-    "phpunit/phpunit": "^12.5"
-  },
-  "scripts": {
-    "analyse": "phpstan analyse src tests --level=max --memory-limit=256M",
-    "check:style": [
-      "php-cs-fixer check --config=.php-cs-fixer.dist.php",
-      "@php scripts/ci/check-per-cs-31-delta.php .php-cs-fixer.dist.php src tests scripts/ci examples"
-    ],
-    "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
-    "test": "phpunit",
-    "test:unit": "phpunit --testsuite unit",
-    "test:integration": "phpunit --testsuite integration"
-  },
-  "config": {
-    "optimize-autoloader": true,
-    "sort-packages": true,
-    "platform": {
-      "php": "8.4.27"
-    }
   },
   "minimum-stability": "stable",
   "prefer-stable": true

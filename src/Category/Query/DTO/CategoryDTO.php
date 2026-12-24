@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Query\DTO;
+namespace Maatify\Category\Category\Query\DTO;
 
 use DateTimeImmutable;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 
 /** Immutable Category read model with a nullable parent and an independent deletion timestamp. */

@@ -5,26 +5,29 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Integration;
 
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Api\CategoryApiInterface;
-use Maatify\Category\ContentField\Api\Contract\ContentFieldApiInterface;
-use Maatify\Category\ImageAssignment\Api\Contract\ImageAssignmentApiInterface;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Facade\CategoryApiInterface;
+use Maatify\Category\ContentField\Facade\ContentFieldApiInterface;
+use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApiInterface;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
+use Maatify\Category\ImageRole\Lifecycle\Command\UpdateCategoryImageRoleStatusCommand;
+use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDisplayOrderCommand;
-use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 use Maatify\Category\ImageAssignment\Ordering\Command\UpdateCategoryImageAssignmentDisplayOrderCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
-use Maatify\Category\Exception\CategoryNotFoundException;
-use Maatify\Category\Query\Infrastructure\PdoCategoryQueryReader;
-use Maatify\Category\ImageAssignment\Query\Infrastructure\PdoCategoryImageAssignmentQueryReader;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Exception\CategoryNotFoundException;
+use Maatify\Category\Category\Query\Repository\Pdo\PdoCategoryQueryReader;
+use Maatify\Category\ImageAssignment\Query\Repository\Pdo\PdoCategoryImageAssignmentQueryReader;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use Maatify\Category\Tests\Integration\Support\FixedCategoryClock;
 use PDO;
@@ -103,7 +106,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
         $connection->beginTransaction();
         try {
             $imageService->setDefault(new SetCategoryImageAssignmentDefaultCommand($firstId));
-            self::assertTrue($connection->inTransaction());
+            $this->assertHostTransactionIsOpen($connection);
             $firstAssignment = $reader->findImageAssignmentById($firstId);
             self::assertNotNull($firstAssignment);
             self::assertTrue($firstAssignment->isDefault);
@@ -121,7 +124,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
         $connection->beginTransaction();
         try {
             $imageService->setDefault(new SetCategoryImageAssignmentDefaultCommand($secondId));
-            self::assertTrue($connection->inTransaction());
+            $this->assertHostTransactionIsOpen($connection);
             $secondAssignment = $reader->findImageAssignmentById($secondId);
             self::assertNotNull($secondAssignment);
             self::assertTrue($secondAssignment->isDefault);
@@ -194,6 +197,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
                 CategoryContentFieldFormatEnum::TEXT,
                 'Same value',
             ));
+            $roleId = $writer->imageRoles()->create(new CreateCategoryImageRoleCommand('snapshot-role'));
             self::assertNull($snapshotReader->findById($categoryId));
 
             $consumer->categories()->updateStatus(new UpdateCategoryStatusCommand($categoryId, CategoryStatusEnum::ACTIVE));
@@ -202,6 +206,10 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
             self::assertTrue($host->inTransaction());
             $consumer->contentFields()->update(
                 new UpdateCategoryContentFieldCommand($fieldId, CategoryContentFieldFormatEnum::TEXT, 'Same value'),
+            );
+            self::assertTrue($host->inTransaction());
+            $consumer->imageRoles()->updateStatus(
+                new UpdateCategoryImageRoleStatusCommand($roleId, CategoryImageRoleStatusEnum::ACTIVE),
             );
             self::assertTrue($host->inTransaction());
 
@@ -275,6 +283,11 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
             'assignments' => $this->displayOrderForId($writer, 'maa_category_category_image_assignments', $assignmentId),
             'fields' => $this->displayOrderForId($writer, 'maa_category_category_content_fields', $fieldId),
         ]);
+    }
+
+    private function assertHostTransactionIsOpen(PDO $connection): void
+    {
+        self::assertTrue($connection->inTransaction());
     }
 
     private function displayOrderForId(PDO $connection, string $table, int $id): int

@@ -6,11 +6,10 @@ namespace Maatify\Category\ImageAssignment\Service;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
-use Maatify\Category\Exception\CategoryNotFoundException;
+use Maatify\Category\Category\Exception\CategoryNotFoundException;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
-use Maatify\Category\ImageAssignment\Contract\CategoryImageAssignmentCommandRepositoryInterface;
-use Maatify\Category\ImageAssignment\Contract\ImageAssignmentServiceInterface;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\Repository\CategoryImageAssignmentCommandRepositoryInterface;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Exception\CategoryImageAssignmentNotFoundException;
@@ -19,17 +18,17 @@ use Maatify\Category\ImageAssignment\Lifecycle\Command\SoftDeleteCategoryImageAs
 use Maatify\Category\ImageAssignment\Ordering\Command\UpdateCategoryImageAssignmentDisplayOrderCommand;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentCollectionDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentListCriteriaDTO;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentManagementReadQueryInterface;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentQueryReaderInterface;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentReadQueryInterface;
-use Maatify\Category\ImageRole\CategoryImageRoleDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Repository\CategoryImageAssignmentManagementReadQueryInterface;
+use Maatify\Category\ImageAssignment\Query\Repository\CategoryImageAssignmentQueryReaderInterface;
+use Maatify\Category\ImageAssignment\Query\Consumer\Repository\CategoryImageAssignmentReadQueryInterface;
+use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleDTO;
 use Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException;
 use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
 use Maatify\Category\ImageRole\Lifecycle\Exception\CategoryImageRoleUnavailableException;
-use Maatify\Category\ImageRole\Query\Contract\CategoryImageRoleQueryReaderInterface;
-use Maatify\Category\Query\Contract\CategoryQueryReaderInterface;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\ImageRole\Query\Repository\CategoryImageRoleQueryReaderInterface;
+use Maatify\Category\Category\Query\Repository\CategoryQueryReaderInterface;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
@@ -107,7 +106,14 @@ final readonly class ImageAssignmentService implements ImageAssignmentServiceInt
     /** {@inheritDoc} */
     public function restore(RestoreCategoryImageAssignmentCommand $command): void
     {
-        $this->transaction->run(function () use ($command): void {
+        // Discover the owner before the package can open its own snapshot.
+        $categoryId = $this->queryReader->findImageAssignmentOwnerIdForRestore($command->assignmentId);
+        $this->transaction->run(function () use ($command, $categoryId): void {
+            // Prefer the owning Category lock that creation takes first, so that
+            // restores in one ordering scope queue there when discovery is current.
+            if ($categoryId !== null) {
+                $this->categoryQueryReader->findByIdForUpdate($categoryId);
+            }
             $this->requireAssignmentForUpdate($command->assignmentId);
 
             if (!$this->commandRepository->restore($command, $this->clock->now())) {

@@ -5,49 +5,50 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Service;
 
 use DateTimeImmutable;
-use Maatify\Category\Query\DTO\CategoryDTO;
+use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldDTO;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
-use Maatify\Category\Hierarchy\Command\MoveCategoryCommand;
-use Maatify\Category\Lifecycle\Command\RestoreCategoryCommand;
+use Maatify\Category\Category\Hierarchy\Command\MoveCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\RestoreCategoryCommand;
 use Maatify\Category\Content\Mutation\Command\RestoreCategoryContentCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
-use Maatify\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
 use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\SoftDeleteCategoryImageAssignmentCommand;
-use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentDescriptionCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentNameCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldValueCommand;
 use Maatify\Category\ImageAssignment\Ordering\Command\UpdateCategoryImageAssignmentDisplayOrderCommand;
 use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDisplayOrderCommand;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
-use Maatify\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
-use Maatify\Category\Hierarchy\Exception\CategoryCycleException;
-use Maatify\Category\Lifecycle\Exception\CategoryHasNonDeletedChildrenException;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
+use Maatify\Category\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
+use Maatify\Category\Category\Exception\CategoryNotFoundException;
+use Maatify\Category\Category\Hierarchy\Exception\CategoryCycleException;
+use Maatify\Category\Category\Lifecycle\Exception\CategoryHasNonDeletedChildrenException;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
-use Maatify\Category\Service\CategoryService;
+use Maatify\Category\Category\Service\CategoryService;
 use Maatify\Category\Content\Service\ContentService;
-use Maatify\Category\Content\Query\Contract\CategoryContentManagementReadQueryInterface;
-use Maatify\Category\Content\Query\Contract\CategoryContentReadQueryInterface;
+use Maatify\Category\Content\Query\Management\Repository\CategoryContentManagementReadQueryInterface;
+use Maatify\Category\Content\Query\Consumer\Repository\CategoryContentReadQueryInterface;
 use Maatify\Category\ContentField\Service\ContentFieldService;
-use Maatify\Category\ContentField\Query\Contract\CategoryContentFieldManagementReadQueryInterface;
-use Maatify\Category\ContentField\Query\Contract\CategoryContentFieldReadQueryInterface;
+use Maatify\Category\ContentField\Query\Management\Repository\CategoryContentFieldManagementReadQueryInterface;
+use Maatify\Category\ContentField\Query\Consumer\Repository\CategoryContentFieldReadQueryInterface;
 use Maatify\Category\ImageAssignment\Service\ImageAssignmentService;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentManagementReadQueryInterface;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentReadQueryInterface;
-use Maatify\Category\Query\Contract\CategoryReadQueryInterface;
-use Maatify\Category\Query\Contract\CategoryManagementReadQueryInterface;
+use Maatify\Category\ImageAssignment\Query\Management\Repository\CategoryImageAssignmentManagementReadQueryInterface;
+use Maatify\Category\ImageAssignment\Query\Consumer\Repository\CategoryImageAssignmentReadQueryInterface;
+use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterface;
+use Maatify\Category\Category\Query\Management\Repository\CategoryManagementReadQueryInterface;
 use Maatify\Category\Tests\Unit\Service\Support\InMemoryCategoryQueryReader;
 use Maatify\Category\Tests\Unit\Service\Support\InMemoryCategoryCommandRepository;
 use Maatify\Category\Tests\Unit\Service\Support\InMemoryCategoryContentCommandRepository;
@@ -192,6 +193,38 @@ final class DomainMutationServiceTest extends TestCase
         self::assertNotNull($restored);
         self::assertSame(11, $restored->categoryId);
         self::assertSame(1, $transaction->runs);
+    }
+
+    public function testRestoreLocksTheParentBeforeTheCategory(): void
+    {
+        $queryReader = new InMemoryCategoryQueryReader([
+            $this->category(7, null),
+            $this->category(11, 7, $this->deletedAt()),
+        ]);
+        $commandRepository = new InMemoryCategoryCommandRepository();
+
+        $this->service($commandRepository, $queryReader)->restore(new RestoreCategoryCommand(11));
+
+        self::assertSame(11, $commandRepository->restored?->categoryId);
+        self::assertSame([7, 11, 7], $queryReader->lockedIds);
+    }
+
+    public function testRestoreRejectsADeletedParentBeforeWriting(): void
+    {
+        $queryReader = new InMemoryCategoryQueryReader([
+            $this->category(7, null, $this->deletedAt()),
+            $this->category(11, 7, $this->deletedAt()),
+        ]);
+        $commandRepository = new InMemoryCategoryCommandRepository();
+        $transaction = new InMemoryCategoryTransaction();
+
+        try {
+            $this->service($commandRepository, $queryReader, $transaction)->restore(new RestoreCategoryCommand(11));
+            self::fail('A deleted parent must reject restoration.');
+        } catch (CategoryNotFoundException) {
+            self::assertNull($commandRepository->restored);
+            self::assertSame(1, $transaction->rollbacks);
+        }
     }
 
     public function testStatusAndDisplayOrderMutationsAreDedicatedOperations(): void
@@ -499,6 +532,8 @@ final class DomainMutationServiceTest extends TestCase
         self::assertSame(2, $imageRepository->displayOrderUpdated->displayOrder);
         self::assertSame($createdId, $imageRepository->softDeleted->assignmentId);
         self::assertSame($createdId, $imageRepository->restored->assignmentId);
+        // Creation and restoration both lock the owning Category.
+        self::assertSame([5, 5], $queryReader->lockedIds);
         self::assertSame($createdId, $imageRepository->defaultSet->assignmentId);
         self::assertSame($createdId, $imageRepository->defaultCleared->assignmentId);
         self::assertSame(6, $transaction->runs);

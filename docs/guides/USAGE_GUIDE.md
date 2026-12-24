@@ -22,25 +22,31 @@ application layer.
 
 ## Installation and prerequisites
 
-This guide describes `v1.0.0-rc.2`, the current release candidate published on
-Packagist. Install it using the exact command in the
-[README](../../README.md#installation). It keeps the root stability policy
-at `stable` and explicitly allows the required Persistence RC. For the
-previously published RC.1, see its
+This guide describes the unreleased `main` branch, whose class names and some
+behavior differ from the published releases. The
+[name map](NAMESPACE_MIGRATION.md) and [changelog](../../CHANGELOG.md) list the
+differences.
+
+The current release candidate published on Packagist is `v1.0.0-rc.2`. Install it
+using the exact command in the [README](../../README.md#installation), and follow
+its [tagged guide](https://github.com/Maatify-ltd/php-category/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+The command keeps the root stability policy at `stable` and explicitly allows the
+required Persistence RC. For the previously published RC.1, see its
 [tagged guide](https://github.com/Maatify-ltd/php-category/blob/v1.0.0-rc.1/docs/USAGE_GUIDE.md).
 
 RC.2 requires PHP `>=8.4.27 <8.5 || >=8.5.12 <9.0`, `ext-ctype`,
 `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql`, MySQL `8.0.16+`,
 `maatify/exceptions:^1.0`, `maatify/php-persistence:1.0.0-rc.1`, and
-`maatify/shared-common:^1.0`.
-The compatibility matrix covers Stable PHP 8.4 and 8.5. Later PHP 8 minors
+`maatify/shared-common:^1.0`. The unreleased `main` branch requires PHP `^8.4`
+and replaces the exact Persistence RC with `maatify/php-persistence:^1.1`.
+Its compatibility matrix covers Stable PHP 8.4, 8.5, and 8.6. Later PHP 8 minors
 are eligible in Composer, with Stable support subject to separate
-qualification. Install the [package-owned MySQL schema](../../schema/README.md) through
+verification. Install the [package-owned MySQL schema](../../schema/README.md) through
 the Host's deployment process before calling the factory.
 
 The Host supplies:
 
-- a configured `PDO` connected to the package schema;
+- a `PDO` connected to the package schema that uses `PDO::ERRMODE_EXCEPTION`;
 - a `Maatify\SharedCommon\Contracts\ClockInterface` implementation;
 - semantic language validation and locale/fallback policy;
 - permissions, transaction boundaries, HTTP, and presentation;
@@ -58,12 +64,13 @@ It exercises all five domain APIs in one Host-owned transaction.
 
 | Capability | Walkthrough | Example step |
 | --- | --- | --- |
-| Category hierarchy, lifecycle, and visibility | [Categories](#categories) | Create a parent and a child, change the child's status, and read the management view |
+| Category hierarchy, lifecycle, and visibility | [Categories](#categories) | Create a parent and two children, delete and restore one, then deactivate the other and read both views |
+| Category ordering | [Categories](#categories) | Move the second child to the first position and read the order |
 | Localized Category Content | [Category Content](#category-content) | Write and read a localized name |
 | Exact-scope structured fields | [Content Fields](#content-fields) | Write JSON and read it in the same language and platform scope |
-| Image Roles | [Image Roles](#image-roles) | Create and look up a Host-defined role |
+| Image Roles | [Image Roles](#image-roles) | Create a Host-defined role and look it up by key |
 | Image Assignments and default selection | [Image Assignments](#image-assignments-and-the-external-media-workflow) | Assign an existing Media Asset ID, set a default, and read the exact scope |
-| Management pagination | [Management pagination](#management-pagination) | Page through children using typed criteria and the shared page request |
+| Management pagination | [Management pagination](#management-pagination) | Page through the children of one parent with a code search and the shared page request |
 | Host transaction and clock | [Transactions and the Host clock](#transactions-and-the-host-clock) | Pass a Host clock and roll back the example writes |
 
 ## Factory and facade
@@ -106,13 +113,13 @@ upload, storage, URL, binary, or transformation API.
 Use typed Commands for every mutation:
 
 ```php
-use Maatify\Category\Hierarchy\Command\MoveCategoryCommand;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Lifecycle\Command\RestoreCategoryCommand;
-use Maatify\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Hierarchy\Command\MoveCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\RestoreCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 
 $categoryId = $category->categories()->create(
     new CreateCategoryCommand('news'),
@@ -142,13 +149,19 @@ checks, not status checks, and direct or indirect cycles are still rejected.
 Soft deletion is blocked while the category has non-deleted children. A
 category's status and display order are independent typed mutations.
 
+A category moved to a different parent becomes the last sibling there; reorder it
+afterwards if it belongs elsewhere. Restoring a category requires its parent to
+be non-deleted, so restore a deleted tree from the top down. Restored categories,
+content fields, and image assignments return to their former position when it is
+free and otherwise become the last item in their scope.
+
 ### Consumer reads
 
 Consumer reads expose only active, non-deleted categories whose complete
 ancestor path is also active and non-deleted:
 
 ```php
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
 $visible = $category->categories()->getById($categoryId);
 $roots = $category->categories()->listRootCategories(
@@ -172,8 +185,8 @@ state:
 
 ```php
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
-use Maatify\Category\Query\DTO\CategoryListCriteriaDTO;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 
 $managed = $category->categories()->getByIdForManagement(
     $categoryId,
@@ -230,7 +243,7 @@ use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentDescriptionCommand;
 use Maatify\Category\Content\Mutation\Command\UpdateCategoryContentNameCommand;
-use Maatify\Category\Content\Query\DTO\CategoryContentListCriteriaDTO;
+use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
 
 $unlocalizedContentId = $category->contents()->create(
     new CreateCategoryContentCommand($categoryId, null, 'News', null),
@@ -294,15 +307,15 @@ and any presentation policy.
 ### Mutations and reads
 
 ```php
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\RestoreCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\SoftDeleteCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldValueCommand;
 use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDisplayOrderCommand;
-use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldListCriteriaDTO;
+use Maatify\Category\ContentField\Query\Management\Criteria\CategoryContentFieldListCriteriaDTO;
 
 $fieldId = $category->contentFields()->create(
     new CreateCategoryContentFieldCommand(
@@ -375,7 +388,7 @@ use Maatify\Category\ImageRole\Lifecycle\Command\RestoreCategoryImageRoleCommand
 use Maatify\Category\ImageRole\Lifecycle\Command\SoftDeleteCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\UpdateCategoryImageRoleStatusCommand;
 use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
-use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleListCriteriaDTO;
+use Maatify\Category\ImageRole\Query\Criteria\CategoryImageRoleListCriteriaDTO;
 
 $galleryRoleId = $category->imageRoles()->create(
     new CreateCategoryImageRoleCommand('gallery'),
@@ -446,7 +459,7 @@ falls back between generic, localized, platform, or role scopes.
 
 ```php
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;
@@ -515,7 +528,7 @@ default again.
 ### Exact consumer reads
 
 ```php
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
 $genericImages = $category->images()->listVisibleForCategory(
     $categoryId,
@@ -545,8 +558,8 @@ is meaningful only within the exact scope used for that read.
 Management Image Assignment reads are broader and can inspect lifecycle state:
 
 ```php
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentListCriteriaDTO;
-use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentRoleFilterDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
+use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentRoleFilterDTO;
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 
 $assignment = $category->images()->getByIdForManagement($genericAssignmentId);
@@ -613,9 +626,11 @@ foreach ($page->data as $managedCategory) {
 ```
 
 `PageRequest` accepts `int|string|null` for `page` and `perPage`. The paginator
-normalizes invalid page input to `1`, clamps `perPage` to `1..100`, uses the
-API default for invalid sort input, and resets a page beyond the available
-range to page `1`. An empty result is represented by page `1`,
+normalizes invalid page input to `1`, clamps `perPage` to `1..100`, and resets a
+page beyond the available range to page `1`. A missing or unknown sort key
+selects the default key of the API. The direction is resolved separately: a
+missing or invalid direction selects `ASC`, and a valid direction also applies
+when the key is replaced. An empty result is represented by page `1`,
 `totalPages = 0`, and no navigation flags.
 
 Every `PageResultDTO` exposes:
@@ -677,22 +692,32 @@ Typical package-owned failures include:
   `CategoryImageRoleNotFoundException`, or
   `CategoryImageAssignmentNotFoundException` for their respective records.
 - `CategoryCodeAlreadyExistsException`,
-  `CategoryContentAlreadyExistsException`, and
-  `CategoryContentFieldAlreadyExistsException` for duplicate immutable
+  `CategoryContentAlreadyExistsException`,
+  `CategoryContentFieldAlreadyExistsException`,
+  `CategoryImageRoleAlreadyExistsException`, and
+  `CategoryImageAssignmentAlreadyExistsException` for duplicate immutable
   identities.
 - `CategoryCycleException` and
   `CategoryHasNonDeletedChildrenException` for hierarchy violations.
 - `CategoryImageRoleUnavailableException` when a new role-scoped assignment
   names an inactive or deleted Role.
-- `CategoryPersistenceException` for package-owned storage/hydration failures.
+- `CategoryPersistenceException` for a stored value that cannot be read as its
+  column type, and for other storage failures that the package detects.
 
 Repository adapters classify selected database failures. In particular,
 known duplicate-key failures are translated into the relevant package-owned
 `AlreadyExistsException`; other database failures that are not explicitly
-classified may propagate as `PDOException`. Package-owned storage and hydration
-validation failures use `CategoryPersistenceException`. The Host should map
-these outcomes to its own transport or UI policy without changing the package
-contracts.
+classified may propagate as `PDOException`. A stored value that is readable but
+breaks a rule of a package DTO, such as a blank Content name, throws
+`CategoryInvalidArgumentException`. The Host should map these outcomes to its
+own transport or UI policy without changing the package contracts.
+
+All package exceptions implement `CategoryExceptionInterface`. Persistence's
+`OrderingExecutionException` and `TransactionExecutionException` do not, and the
+package does not wrap them. After either of them or a driver failure, check the
+Host transaction and connection before reuse, as the
+[persistence contract](../../CATEGORY_PACKAGE_REFERENCE.md#persistence-contract)
+describes.
 
 ## Transactions and the Host clock
 
@@ -712,13 +737,22 @@ then lock that scope and verify the assignment on the Host PDO. With
 `CategoryFactory::create()`, discovery uses the Host's snapshot. An older
 `REPEATABLE READ` snapshot can miss an assignment committed by another connection.
 
-When these default operations can run inside an older snapshot, compose the
+Restoring a category, content field, or image assignment discovers its parent or
+owning category without a lock and tries to lock that category first. With
+`create()`, an older snapshot can hide the latest committed one. `forHost()`
+finds it, but neither factory guarantees the lock order, because the relation can
+change before the row is locked. A different order raises the chance of a
+deadlock; current rows still decide the parent check and the position. Your
+application decides whether to retry.
+
+When these operations can run inside an older snapshot, compose the
 facade with `CategoryFactory::forHost($pdo, $clock, $openScopeLookup)`.
 `$openScopeLookup` is a zero-argument callback that opens a distinct MySQL PDO
 on the same primary and database, with autocommit and exception mode enabled.
-The factory opens and validates it only when an assignment is absent from the
-Host read and reuses a valid connection thereafter. The Host read comes first
-so its own uncommitted assignments remain visible.
+The factory opens and validates it on first use and reuses a valid connection
+thereafter. Default changes use it only when the Host read finds no assignment.
+Restores inside a Host transaction use it first and then fall back to the Host
+connection, so rows written by that transaction are still found.
 
 Every mutation receives its timestamp from the supplied
 `ClockInterface`. Category does not call a global clock, normalize values to
@@ -732,8 +766,8 @@ of that same Host clock.
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\SharedCommon\Infrastructure\SystemClock;
 use DateTimeZone;
 
@@ -766,12 +800,12 @@ choose a fallback.
 
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
-use Maatify\Category\Content\Query\DTO\CategoryContentListCriteriaDTO;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
+use Maatify\Category\Content\Query\Management\Criteria\CategoryContentListCriteriaDTO;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
-use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldListCriteriaDTO;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\ContentField\Query\Management\Criteria\CategoryContentFieldListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 
 $localizedId = $category->contents()->create(
     new CreateCategoryContentCommand(
@@ -821,7 +855,7 @@ administrative screen needs them.
 
 ```php
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\SoftDeleteCategoryImageAssignmentCommand;

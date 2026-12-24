@@ -12,7 +12,7 @@ verify_prepared=0
 case "${2:-}" in
     '') [[ $# == 1 ]] || usage ;;
     --release-candidate)
-        [[ $# == 3 && "$3" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]] || usage
+        [[ $# == 3 && "$3" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || usage
         release_target="$3"
         ;;
     --verify-prepared)
@@ -68,9 +68,9 @@ for file in "${required_files[@]}"; do
 done
 
 if [[ "$verify_prepared" == 1 ]]; then
-    release_target="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+)\]$/\1/p' "$work/expected/CHANGELOG.md")"
+    release_target="$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?)\]$/\1/p' "$work/expected/CHANGELOG.md")"
     if [[ "$release_target" == *$'\n'* ]]; then
-        printf 'Multiple undated release candidate targets in %s.\n' "$candidate" >&2
+        printf 'Multiple undated release targets in %s.\n' "$candidate" >&2
         exit 1
     fi
 fi
