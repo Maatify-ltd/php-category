@@ -180,7 +180,9 @@ final class CategoryPdoIntegrationTest extends CategoryMySqlIntegrationTestCase
         $service->softDelete(new SoftDeleteCategoryCommand($categoryId));
         $deleted = $queryReader->findById($categoryId);
         self::assertNotNull($deleted->deletedAt);
-        self::assertNull($queryReader->findActiveById($categoryId));
+        $this->connection()->beginTransaction();
+        self::assertNull($queryReader->findActiveByIdForUpdate($categoryId));
+        $this->connection()->rollBack();
 
         $service->restore(new RestoreCategoryCommand($categoryId));
         $restored = $queryReader->findById($categoryId);
@@ -405,8 +407,7 @@ final class CategoryPdoIntegrationTest extends CategoryMySqlIntegrationTestCase
         $service->softDelete(new SoftDeleteCategoryCommand($parentId));
 
         $queryReader = new PdoCategoryQueryReader($this->connection(), new FixedCategoryClock());
-        self::assertNull($queryReader->findActiveById($parentId));
-        self::assertNotNull($queryReader->findById($parentId));
+        self::assertNotNull($queryReader->findById($parentId)?->deletedAt);
     }
 
     public function testSharedOrderingApiMovesRowsInsideTheSameParentScope(): void
@@ -556,7 +557,7 @@ final class CategoryPdoIntegrationTest extends CategoryMySqlIntegrationTestCase
         }
 
         $blockedService->softDelete(new SoftDeleteCategoryCommand($categoryId));
-        self::assertNull((new PdoCategoryQueryReader($blockedConnection, new FixedCategoryClock()))->findActiveById($categoryId));
+        self::assertNotNull((new PdoCategoryQueryReader($blockedConnection, new FixedCategoryClock()))->findById($categoryId)?->deletedAt);
         unset($blockedService, $blockedConnection);
     }
 

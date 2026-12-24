@@ -309,9 +309,9 @@ atomic update. No generic or string-based field update exists.
 - `CategoryImageRoleCommandRepositoryInterface` is the Image Role lifecycle
   write port.
 - `CategoryQueryReaderInterface` is the Category mutation-support read port.
-  Its `findById()` includes soft-deleted rows; `findActiveById()` excludes
-  them; explicit `ForUpdate` methods lock Category rows inside the application
-  transaction. Content, Content Field, Image Role, and Image Assignment each
+  Its `findById()` includes soft-deleted rows; `findActiveByIdForUpdate()`
+  excludes them; the `ForUpdate` methods lock Category rows inside the
+  application transaction. Content, Content Field, Image Role, and Image Assignment each
   expose their own mutation-support read port in their domain boundary.
 - `CategoryReadQueryInterface` is the dedicated visible Category read port.
   Content, Content Field, and Image Assignment each expose a separate visible
@@ -691,7 +691,6 @@ CategoryContentFieldManagementReadQueryInterface
 CategoryQueryReaderInterface [internal mutation-support port]
   findById(int): ?CategoryDTO
   findByCode(string): ?CategoryDTO
-  findActiveById(int): ?CategoryDTO
   findActiveByIdForUpdate(int): ?CategoryDTO
   findByIdForUpdate(int): ?CategoryDTO
   hasNonDeletedChildrenForUpdate(int): bool
@@ -862,9 +861,8 @@ and do not change the consumer visibility or deleted/status semantics.
 
 The current Runtime does not couple Content lifecycle mutations to the
 parent Category's status after the required parent-existence check. The
-mutation-support names `findActiveById()` and `findActiveByIdForUpdate()` mean
-non-deleted Category lifecycle state; they do not mean
-`CategoryStatusEnum::ACTIVE`.
+mutation-support name `findActiveByIdForUpdate()` means non-deleted Category
+lifecycle state; it does not mean `CategoryStatusEnum::ACTIVE`.
 
 - `contents()->create()` requires the Category to exist and have
   `deleted_at IS NULL`. A Category with status `INACTIVE` is valid; a
@@ -1238,8 +1236,7 @@ Named factories exposed by the package are:
   `invalidContentFieldAutoIncrementIdentity()`,
   `invalidImageAssignmentAutoIncrementIdentity()`,
   `invalidImageRoleAutoIncrementIdentity()`,
-  `imageRoleRepositoryNotConfigured()`, `invalidStorageValue()`, and
-  `unexpectedColumnType()`.
+  `invalidStorageValue()`, and `unexpectedColumnType()`.
 
 ## Verification contract
 

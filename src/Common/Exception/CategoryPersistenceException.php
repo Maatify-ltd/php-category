@@ -42,11 +42,6 @@ final class CategoryPersistenceException extends SystemMaatifyException implemen
         return new self('Category Image Role AUTO_INCREMENT did not return a valid identity.');
     }
 
-    public static function imageRoleRepositoryNotConfigured(): self
-    {
-        return new self('Category Image Role command repository is not configured.');
-    }
-
     public static function invalidContentFieldAutoIncrementIdentity(): self
     {
         return new self('Category Content Field AUTO_INCREMENT did not return a valid identity.');

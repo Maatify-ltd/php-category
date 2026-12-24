@@ -5,6 +5,17 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- **Breaking:** `CategoryQueryReaderInterface::findActiveById()`. The package has
+  used the locking `findActiveByIdForUpdate()` since before RC.1. Use `findById()`
+  and check `deletedAt` for a read without a lock. Custom implementations can
+  delete the method.
+- **Breaking:** `CategoryPersistenceException::imageRoleRepositoryNotConfigured()`.
+  The Image Role repository is a required dependency, so nothing throws it.
+
 ## [1.0.0-rc.3] - 2026-12-24
 
 ### Added
@@ -209,6 +220,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `PdoTransactionRunner` with the same PDO used by Category persistence;
   caller-owned outer transactions remain Host-owned.
 
+[Unreleased]: https://github.com/Maatify-ltd/php-category/compare/v1.0.0-rc.3...HEAD
 [1.0.0-rc.3]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.1
