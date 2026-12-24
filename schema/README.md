@@ -144,7 +144,8 @@ application deployment works.
 ## Repair positions tied by an earlier version
 
 Earlier versions could leave two non-deleted rows on one position after a
-Category move or any restoration. The application no longer creates such ties,
+Category move, any restoration, or concurrent creation of the first root
+Categories under `READ COMMITTED`. The application no longer creates such ties,
 but it does not change existing ones. These queries list them:
 
 ```sql

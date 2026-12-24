@@ -18,6 +18,7 @@ use Maatify\Category\Common\Repository\Pdo\PdoCategoryRestoredPosition;
 use Maatify\Category\Common\Repository\Pdo\PdoStorageInteger;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
+use Maatify\PhpPersistence\Transaction\Repository\PdoSavepointTransactionRunner;
 use PDO;
 use PDOException;
 
@@ -35,7 +36,23 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
     public function create(CreateCategoryCommand $command, DateTimeImmutable $occurredAt): int
     {
         $displayOrder = $this->allocateLastPosition($command->parentId);
+        if ($command->parentId !== null || $displayOrder !== 1 || !$this->pdo->inTransaction()) {
+            return $this->insert($command, $displayOrder, $occurredAt);
+        }
 
+        // The savepoint removes the inserted row from a Host transaction when the position check fails.
+        return (new PdoSavepointTransactionRunner($this->pdo))->run(
+            function () use ($command, $displayOrder, $occurredAt): int {
+                $id = $this->insert($command, $displayOrder, $occurredAt);
+                $this->separateFirstRootPosition($id);
+
+                return $id;
+            },
+        );
+    }
+
+    private function insert(CreateCategoryCommand $command, int $displayOrder, DateTimeImmutable $occurredAt): int
+    {
         $statement = $this->pdo->prepare(
             'INSERT INTO `' . self::CATEGORY_TABLE . '` '
             . '(`parent_id`, `code`, `status`, `display_order`, `created_at`, `updated_at`, `deleted_at`) '
@@ -247,6 +264,33 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
             . 'FOR UPDATE',
         );
         $statement->execute(['parent_id' => $parentId]);
+    }
+
+    /**
+     * Moves a new root Category after a root that took position 1 at the same time.
+     *
+     * An empty root scope has no row to lock. Without gap locks, as under READ
+     * COMMITTED, concurrent first creations all allocate position 1. Their inserted
+     * rows can be locked, so the check waits for the others, or MySQL reports a deadlock.
+     */
+    private function separateFirstRootPosition(int $id): void
+    {
+        $holder = $this->pdo->prepare(
+            'SELECT 1 FROM `' . self::CATEGORY_TABLE . '` '
+            . 'WHERE `parent_id` IS NULL AND `deleted_at` IS NULL AND `display_order` = 1 AND `id` <> :id '
+            . 'LIMIT 1 FOR UPDATE',
+        );
+        $holder->execute(['id' => $id]);
+        $isTied = $holder->fetchColumn() !== false;
+        $holder->closeCursor();
+        if (!$isTied) {
+            return;
+        }
+
+        $statement = $this->pdo->prepare(
+            'UPDATE `' . self::CATEGORY_TABLE . '` SET `display_order` = :display_order WHERE `id` = :id',
+        );
+        $statement->execute(['display_order' => $this->allocateLastPosition(null), 'id' => $id]);
     }
 
     private function orderingConfig(): ScopedOrderingConfig
