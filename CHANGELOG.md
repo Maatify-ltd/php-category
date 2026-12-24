@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Breaking:** `CategoryPersistenceException::imageRoleRepositoryNotConfigured()`.
   The Image Role repository is a required dependency, so nothing throws it.
 
+### Fixed
+
+- Concurrent creation of the first root Categories no longer stores several of them
+  on position 1 under `READ COMMITTED`. One of the callers can receive a lock wait
+  timeout or a deadlock instead, as already happens under `REPEATABLE READ`.
+  Positions already tied stay tied until the Host runs the
+  [optional repair](schema/README.md#repair-positions-tied-by-an-earlier-version).
+
 ## [1.0.0-rc.3] - 2026-12-24
 
 ### Added

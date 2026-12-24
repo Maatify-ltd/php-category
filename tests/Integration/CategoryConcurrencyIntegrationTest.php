@@ -35,6 +35,7 @@ use Maatify\Category\Content\Repository\Pdo\PdoCategoryContentCommandRepository;
 use Maatify\Category\ImageAssignment\Repository\Pdo\PdoCategoryImageAssignmentCommandRepository;
 use Maatify\Category\ImageRole\Repository\Pdo\PdoCategoryImageRoleCommandRepository;
 use Maatify\Category\ContentField\Repository\Pdo\PdoCategoryContentFieldCommandRepository;
+use Maatify\Category\Tests\Integration\Support\BeforeCategoryInsertStatement;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use Maatify\Category\Tests\Integration\Support\FixedCategoryClock;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
@@ -452,6 +453,57 @@ final class CategoryConcurrencyIntegrationTest extends CategoryMySqlIntegrationT
         } finally {
             $this->closeConnection($leftConnection);
             $this->closeConnection($rightConnection);
+        }
+    }
+
+    public function testFirstRootCreationMovesAfterARootCommittedSinceItsAllocation(): void
+    {
+        $firstService = $this->service($this->readCommittedConnection());
+        $secondConnection = $this->readCommittedConnection();
+        $firstId = null;
+        // An empty scope has no row to lock, so both creations allocate position 1.
+        BeforeCategoryInsertStatement::register($secondConnection, static function () use ($firstService, &$firstId): void {
+            $firstId = $firstService->create(new CreateCategoryCommand('first-root-winner'));
+        });
+
+        $secondId = $this->service($secondConnection)->create(new CreateCategoryCommand('first-root-late'));
+
+        self::assertIsInt($firstId);
+        self::assertSame([$firstId => 1, $secondId => 2], $this->ordersForScope($this->connection(), null));
+    }
+
+    public function testFirstRootCreationWaitsForAnUncommittedRootOnItsPosition(): void
+    {
+        $firstConnection = $this->readCommittedConnection();
+        $firstService = $this->service($firstConnection);
+        $secondConnection = $this->readCommittedConnection();
+        $this->setLockWaitTimeout($secondConnection);
+        $secondService = $this->service($secondConnection);
+        $firstId = null;
+        BeforeCategoryInsertStatement::register(
+            $secondConnection,
+            static function () use ($firstConnection, $firstService, &$firstId): void {
+                $firstConnection->beginTransaction();
+                $firstId = $firstService->create(new CreateCategoryCommand('first-root-open'));
+            },
+        );
+
+        try {
+            $this->assertLockWaitTimeout(
+                static function () use ($secondService): void {
+                    $secondService->create(new CreateCategoryCommand('first-root-waiting'));
+                },
+                $secondConnection,
+                'A first root creation must wait for an uncommitted root on its position.',
+            );
+            $firstConnection->commit();
+            $secondId = $secondService->create(new CreateCategoryCommand('first-root-waiting'));
+
+            self::assertIsInt($firstId);
+            self::assertSame([$firstId => 1, $secondId => 2], $this->ordersForScope($this->connection(), null));
+        } finally {
+            $this->closeConnection($firstConnection);
+            $this->closeConnection($secondConnection);
         }
     }
 
@@ -1118,6 +1170,14 @@ final class CategoryConcurrencyIntegrationTest extends CategoryMySqlIntegrationT
     private function roleService(PDO $connection): ImageRoleApiInterface
     {
         return CategoryFactory::create($connection, new FixedCategoryClock())->imageRoles();
+    }
+
+    private function readCommittedConnection(): PDO
+    {
+        $connection = $this->newConnection();
+        $connection->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+
+        return $connection;
     }
 
     private function setLockWaitTimeout(PDO $connection): void
