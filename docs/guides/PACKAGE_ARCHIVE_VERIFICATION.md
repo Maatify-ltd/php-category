@@ -109,124 +109,79 @@ the eligibility range. A PHP prerelease can provide exploratory results.
 
 ## Published artifact verification
 
-This check proves that Composer delivers the qualified package. It needs Bash, Git,
-Composer, curl, and jq. The values shown verify `v1.0.0-rc.2`. For another version,
-set `version` to its tag and `reference` to the SHA in its release qualification
-evidence, never to a SHA read from the tag or from Packagist.
+After a version is published, prove that Composer delivers the qualified package.
+The [verifier](https://github.com/Maatify-ltd/php-category/blob/main/scripts/ci/verify-published-package.sh)
+needs Bash, Git, Composer, curl, jq, and shasum.
 
-Packagist delivers the GitHub archive of the tag, so the command builds the expected
-files from the qualified commit before it installs anything. RC.2 also needs
-an explicit requirement on its exact Persistence release candidate, because the
-temporary project keeps `minimum-stability: stable`. Releases that depend on a
-Stable Persistence version do not: leave out that requirement and the check that
-follows it.
+### Qualification evidence
 
-```bash
-(
-    set -eu
-    version=v1.0.0-rc.2
-    reference=077e5693aec227a1b2551f18f0cef0b2a4db4987
-    workspace=$(mktemp -d) || exit 1
-    mkdir -p "$workspace"/{project,home,composer,cache,tmp,expected}
-    printf 'Verification workspace: %s\n' "$workspace"
-    cd "$workspace/project"
+The evidence must exist before the verification. During release qualification, keep
+these files for the exact version and commit outside the repository:
 
-    clean_run() {
-        env -i PATH="$PATH" HOME="$workspace/home" TMPDIR="$workspace/tmp" \
-            COMPOSER_HOME="$workspace/composer" COMPOSER_CACHE_DIR="$workspace/cache" "$@"
-    }
-    verify_composer() {
-        clean_run composer --no-interaction --no-plugins --no-scripts "$@"
-    }
+| File | Content |
+| --- | --- |
+| `qualification.json` | The version, the commit, and the recorded Lead acceptance |
+| `git.sha256` | The SHA-256 of every file in the qualified Git archive |
+| `composer.sha256` | The SHA-256 of every file in the qualified Composer archive |
 
-    clean_run git clone --quiet --no-checkout \
-        https://github.com/Maatify-ltd/php-category.git "$workspace/repository"
-    tagged=$(clean_run git -C "$workspace/repository" rev-parse --verify "refs/tags/$version^{commit}")
-    test "$tagged" = "$reference"
-    clean_run git -C "$workspace/repository" archive --output="$workspace/expected.tar" "$reference"
-    tar -xf "$workspace/expected.tar" -C "$workspace/expected"
-
-    cat > composer.json <<'JSON'
-{"minimum-stability":"stable","config":{"preferred-install":"dist"}}
-JSON
-    verify_composer --version
-    verify_composer config preferred-install
-    verify_composer config repositories
-
-    clean_run curl -q --fail --silent --show-error \
-        https://repo.packagist.org/p2/maatify/php-category.json > "$workspace/registry.json"
-    jq -e --arg version "$version" --arg reference "$reference" '
-        .packages["maatify/php-category"][] | select(.version == $version)
-        | select(.dist.type == "zip" and .dist.reference == $reference
-            and .dist.url == "https://api.github.com/repos/Maatify-ltd/php-category/zipball/" + $reference)
-        | {version, dist, source}
-    ' "$workspace/registry.json"
-
-    verify_composer require --prefer-install=dist "maatify/php-category:$version" \
-        maatify/php-persistence:1.0.0-rc.1@RC
-    jq -e --arg version "$version" --arg reference "$reference" '
-        .packages[]
-        | select(.name == "maatify/php-category" and .version == $version)
-        | select(."installation-source" == "dist" and .dist.reference == $reference)
-        | {name, version, "installation-source", "install-path", dist, source}
-    ' vendor/composer/installed.json
-    jq -e '
-        .packages[]
-        | select(.name == "maatify/php-persistence" and .version == "v1.0.0-rc.1")
-        | select(."installation-source" == "dist"
-            and .dist.reference == "34c3b874525d36ae064c162cdd553bc75d18772b")
-        | {name, version, "installation-source", "install-path", dist, source}
-    ' vendor/composer/installed.json
-    installed="$PWD/vendor/maatify/php-category"
-    test -d "$installed"
-    printf 'Installed package directory: %s\n' "$installed"
-
-    diff -r "$workspace/expected" "$installed"
-    for internal in .agents .claude AGENTS.md docs/php-engineering-standards; do
-        if [ -e "$installed/$internal" ] || [ -L "$installed/$internal" ]; then
-            printf 'Development governance file in the installed package: %s\n' "$internal" >&2
-            exit 1
-        fi
-    done
-    printf 'The installed package matches %s and contains no development governance files.\n' "$reference"
-
-    audit_status=0
-    verify_composer audit --abandoned=fail || audit_status=$?
-    printf 'Strict Composer audit exit status: %s\n' "$audit_status"
-    exit "$audit_status"
-)
+```json
+{
+  "version": "v1.2.3",
+  "commit": "<full commit SHA>",
+  "acceptance": {"result": "PASS", "reference": "<link to the recorded acceptance>"}
+}
 ```
 
-Save the output with the publication evidence. The isolated home and cache
-start empty, and the clean environment clears inherited repository,
-authentication, platform, install-mode, and security-policy overrides. The
-project uses the public Packagist configuration and verifies the observed
-installation mode against the intended SHA. Stop on missing or ambiguous
-resolution evidence or a source fallback.
+Create each hash file from the root of the extracted archive with
+`find . -type f -exec shasum -a 256 {} +`.
 
-The command stops if the package is not installed from `dist`, if any installed file is
-missing, extra, or different, or if the package contains files that only govern its
-development, such as agent instructions and the pinned standards. If Packagist
-reports another distribution address, stop and establish which qualified archive
-that address delivers before you install. Do not choose the archive to compare
-after seeing the installed files.
+Missing, incomplete, or contradictory evidence means that the verification did not
+pass. Do not create or correct the evidence after publication, and never take the
+commit from the tag or from Packagist.
 
-Use the printed workspace and installed directory paths to confirm that the file
-hashes and Lead acceptance in the qualification evidence belong to the same SHA, and
-that `composer.json`, the runtime tree, schema, README, CHANGELOG, SECURITY, Package
-Reference, Usage Guide, examples, and other required files are present. Record the content and release presentation
-result separately from the strict Composer audit. Run the appropriate
-published Consumer Verification Harness and record its result separately.
-The standalone CI harness verifies the checkout installed from a temporary VCS
-repository. Remove the temporary workspace once all evidence has been recorded.
+### Command
 
-If the verification fails, record the cause with the result:
+```bash
+bash scripts/ci/verify-published-package.sh <version-tag> <qualified-commit> <evidence-directory>
+```
 
-| Cause | Evidence | Next step |
+Before it installs anything, the command compares the evidence with the qualified
+commit and the published tag, and requires exactly one Packagist record that
+delivers the GitHub archive of that commit. It then installs the version in a new
+project with an empty Composer home and cache, and requires one installation from
+`dist`. Every installed entry must have the type and the content of the qualified
+one, so a missing, extra, changed, or linked file fails. Files that only govern
+development, such as agent instructions and the pinned standards, fail as well.
+
+A release that requires an exact prerelease dependency also needs its package name,
+its constraint, and its commit, as RC.2 did:
+
+```text
+maatify/php-persistence 1.0.0-rc.1@RC 34c3b874525d36ae064c162cdd553bc75d18772b
+```
+
+### Result
+
+A passing command is mechanical evidence. Published Artifact Verification passes
+only when the evidence directory is also confirmed to be the one retained at
+qualification and its acceptance reference leads to that acceptance. Save the output,
+and record the strict Composer audit separately. Run the appropriate published
+Consumer Verification Harness and record its result separately too. The standalone CI
+harness verifies the checkout installed from a temporary VCS repository. The command
+keeps its workspace for inspection. Remove it once all evidence has been recorded.
+
+When the verification does not pass, the command prints the cause:
+
+| Cause | Meaning | Next step |
 | --- | --- | --- |
-| Distribution channel | The tag and the qualified content are correct, but the metadata, a cache, a mirror, or the repository configuration delivers something else | Correct the channel and repeat the verification without a new release |
-| Published content | The content of the published version is wrong | Publish a new version. Do not move or replace the published tag |
-| Not determined | The evidence does not establish either cause | The result stays NOT PASS until the cause is known |
+| `channel` | The qualified content is intact, but the metadata, a cache, a mirror, or the repository configuration delivers something else | Correct the channel and repeat the verification without a new release |
+| `content` | The content of the published version is wrong | Publish a new version. Do not move or replace the published tag |
+| `undetermined` | The evidence is not enough to establish either cause | The result stays NOT PASS until the cause is known |
+
+A failed verification does not make a version unpublished. The version stays
+Published while Composer can still resolve and install it. When the command prints
+`Publication State: RE-VERIFY`, or other evidence contradicts availability, check
+the availability again before you state either.
 
 ### Published v1.0.0-rc.2
 
