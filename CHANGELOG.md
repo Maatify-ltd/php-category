@@ -22,6 +22,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Shared `SortDirectionEnum` cases are named `Asc` and `Desc`. The `ASC` and
   `DESC` aliases and the backing values still work. Code that reads case names
   or stores PHP-serialized enum values must be updated.
+- **Breaking:** Restoring a Category under a soft-deleted parent now throws
+  `CategoryNotFoundException`. Restore the parent first.
+- **Breaking:** Moving a Category to a different parent now places it after the
+  last sibling there instead of keeping its former position number.
+- **Breaking:** Restoring a Category, Content Field, or Image Assignment whose
+  position was taken now places it last in its scope. A free position is kept.
+- `CategoryFactory::forHost()` also uses its lookup connection when restoring
+  inside a Host transaction, to discover the latest committed parent or owner,
+  which the restore tries to lock first.
+- **Breaking:** The Category, Content Field, and Image Assignment mutation query
+  reader ports each gain a lookup method used by restoration. Custom
+  implementations must add it.
+- Category Content uses the language identity already used by Image Assignments
+  and Content Fields. Existing installations must follow the
+  [Content schema upgrade](schema/README.md#upgrade-an-existing-category-content-schema).
+
+### Fixed
+
+- Moves and restorations no longer leave two rows on one position, which could
+  make a later reorder report success without changing the order. Existing ties
+  need the [optional repair](schema/README.md#repair-positions-tied-by-an-earlier-version).
+- Setting an Image Role to its current status now succeeds inside an older Host
+  snapshot instead of throwing `CategoryImageRoleNotFoundException`.
+- Localized Content whose language has no collation weight no longer conflicts
+  with unlocalized Content.
 
 ## [1.0.0-rc.2] - 2026-11-15
 

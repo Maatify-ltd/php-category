@@ -44,6 +44,7 @@ verify test "$(mysql_batch -e 'SELECT COUNT(*) FROM information_schema.TABLES WH
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 migration=schema/migrations/001-scope-equality.sql
+content_migration=schema/migrations/002-content-language-identity.sql
 legacy_schema=tests/Fixtures/Migration/category-1.0.0-rc.1.sql
 
 affected_schema() {
@@ -61,8 +62,14 @@ ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
 SQL
 }
 
+content_schema() {
+    mysql_batch -e 'SHOW CREATE TABLE maa_category_category_contents' | sed -E 's/ AUTO_INCREMENT=[0-9]+//'
+}
+
 business_rows() {
     mysql_batch <<'SQL'
+SELECT id, category_id, HEX(language_code), name, description, created_at, updated_at, deleted_at
+FROM maa_category_category_contents ORDER BY id;
 SELECT id, parent_id, code, status, display_order, created_at, updated_at, deleted_at
 FROM maa_category_categories ORDER BY id;
 SELECT id, category_id, media_asset_id, role_id, HEX(language_code), HEX(platform), is_default,
@@ -76,6 +83,7 @@ SQL
 
 mysql_batch < schema/category.sql
 affected_schema > "$scratch/canonical.tsv"
+content_schema > "$scratch/content-canonical.txt"
 
 mysql_batch <<'SQL'
 DROP TABLE maa_category_category_image_assignments, maa_category_category_content_fields,
@@ -86,6 +94,11 @@ mysql_batch < "$legacy_schema"
 mysql_batch <<'SQL'
 INSERT INTO maa_category_categories (id, code, status, display_order, created_at, updated_at)
 VALUES (10, 'migration-fixture', 'active', 1, '2026-01-01', '2026-01-02');
+INSERT INTO maa_category_category_contents
+(id, category_id, language_code, name, created_at, updated_at, deleted_at)
+VALUES (31, 10, NULL, 'Unlocalized', '2026-01-01', '2026-01-02', NULL),
+       (32, 10, 'en ', 'English', '2026-01-01', '2026-01-02', NULL),
+       (33, 10, 'ar', 'Deleted', '2026-01-01', '2026-01-02', '2026-01-03');
 INSERT INTO maa_category_category_image_assignments
 (id, category_id, media_asset_id, language_code, platform, is_default, display_order, created_at, updated_at, deleted_at)
 VALUES (11, 10, 201, 'en', 'web', 1, 1, '2026-01-01', '2026-01-02', NULL),
@@ -138,3 +151,26 @@ affected_schema > "$scratch/replayed-schema.tsv"
 diff -u "$scratch/upgraded.tsv" "$scratch/replayed.tsv"
 diff -u "$scratch/canonical.tsv" "$scratch/replayed-schema.tsv"
 printf 'Migration PASS: partial retry, replay, business-row retention and canonical column/index parity.\n'
+
+# U+200D has no collation weight: the former key merges it with NULL.
+zero_weight_insert="INSERT INTO maa_category_category_contents (id, category_id, language_code, name, created_at, updated_at) VALUES (34, 10, CONVERT(0xE2808D USING utf8mb4), 'Zero weight', '2026-01-01', '2026-01-02')"
+if mysql_batch -e "$zero_weight_insert" > "$scratch/zero-weight.log" 2>&1; then
+    printf 'The former Content identity unexpectedly accepted a zero-weight language.\n' >&2
+    exit 1
+fi
+verify grep -Fq 'uq_maa_category_category_contents_identity' "$scratch/zero-weight.log"
+
+for run in upgrade replay; do
+    mysql_batch < "$content_migration" >/dev/null
+    business_rows > "$scratch/content-$run.tsv"
+    content_schema > "$scratch/content-$run.txt"
+    diff -u "$scratch/upgraded.tsv" "$scratch/content-$run.tsv"
+    diff -u "$scratch/content-canonical.txt" "$scratch/content-$run.txt"
+done
+mysql_batch -e "$zero_weight_insert"
+if mysql_batch -e "INSERT INTO maa_category_category_contents (category_id, language_code, name, created_at, updated_at) VALUES (10, 'EN', 'Duplicate', '2026-01-01', '2026-01-02')" > "$scratch/equivalent.log" 2>&1; then
+    printf 'The upgraded Content identity accepted an equivalent language.\n' >&2
+    exit 1
+fi
+verify grep -Fq 'uq_maa_category_category_contents_identity' "$scratch/equivalent.log"
+printf 'Content identity migration PASS: replay, row retention, canonical table parity and identity rules.\n'

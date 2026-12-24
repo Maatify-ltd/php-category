@@ -198,4 +198,19 @@ final class InMemoryCategoryQueryReader implements
 
         return $this->findContentFieldById($fieldId);
     }
+
+    public function findParentIdForRestore(int $categoryId): ?int
+    {
+        return $this->findById($categoryId)?->parentId;
+    }
+
+    public function findContentFieldOwnerIdForRestore(int $fieldId): ?int
+    {
+        return $this->findContentFieldById($fieldId)?->categoryId;
+    }
+
+    public function findImageAssignmentOwnerIdForRestore(int $assignmentId): ?int
+    {
+        return $this->findImageAssignmentById($assignmentId)?->categoryId;
+    }
 }

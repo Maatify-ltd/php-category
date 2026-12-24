@@ -108,7 +108,14 @@ final readonly class ContentFieldService implements ContentFieldServiceInterface
     /** {@inheritDoc} */
     public function restore(RestoreCategoryContentFieldCommand $command): void
     {
-        $this->transaction->run(function () use ($command): void {
+        // Discover the owner before the package can open its own snapshot.
+        $categoryId = $this->queryReader->findContentFieldOwnerIdForRestore($command->fieldId);
+        $this->transaction->run(function () use ($command, $categoryId): void {
+            // Prefer the owning Category lock that creation takes first, so that
+            // restores in one ordering scope queue there when discovery is current.
+            if ($categoryId !== null) {
+                $this->categoryQueryReader->findByIdForUpdate($categoryId);
+            }
             $this->requireFieldForUpdate($command->fieldId);
 
             if (!$this->commandRepository->restore($command, $this->clock->now())) {

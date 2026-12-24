@@ -14,6 +14,7 @@ use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
 use Maatify\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
+use Maatify\Category\Common\Infrastructure\PdoCategoryRestoredPosition;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use PDO;
@@ -32,11 +33,7 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
     /** {@inheritDoc} */
     public function create(CreateCategoryCommand $command, DateTimeImmutable $occurredAt): int
     {
-        $this->lockCreationScope($command->parentId);
-        $orderingConfig = $this->orderingConfig();
-        $displayOrder = $this->pdo->inTransaction()
-            ? $this->orderingManager->getNextPositionForUpdate($this->pdo, $orderingConfig, $command->parentId)
-            : $this->orderingManager->getNextPosition($this->pdo, $orderingConfig, $command->parentId);
+        $displayOrder = $this->allocateLastPosition($command->parentId);
 
         $statement = $this->pdo->prepare(
             'INSERT INTO `' . self::CATEGORY_TABLE . '` '
@@ -73,16 +70,29 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
     /** {@inheritDoc} */
     public function move(MoveCategoryCommand $command, DateTimeImmutable $occurredAt): bool
     {
-        $statement = $this->pdo->prepare(
-            'UPDATE `' . self::CATEGORY_TABLE . '` '
-            . 'SET `parent_id` = :parent_id, `updated_at` = :updated_at '
-            . 'WHERE `id` = :id AND `deleted_at` IS NULL',
-        );
-        $statement->execute([
+        $currentParentId = $this->activeParentId($command->categoryId);
+        if ($currentParentId === false) {
+            return false;
+        }
+
+        $values = [
             'parent_id' => $command->parentId,
             'updated_at' => $this->formatTimestamp($occurredAt),
             'id' => $command->categoryId,
-        ]);
+        ];
+        $orderAssignment = '';
+        if ($currentParentId !== $command->parentId) {
+            // Positions are only comparable among siblings, so a new parent needs a new position.
+            $orderAssignment = '`display_order` = :display_order, ';
+            $values['display_order'] = $this->allocateLastPosition($command->parentId);
+        }
+
+        $statement = $this->pdo->prepare(
+            'UPDATE `' . self::CATEGORY_TABLE . '` '
+            . 'SET `parent_id` = :parent_id, ' . $orderAssignment . '`updated_at` = :updated_at '
+            . 'WHERE `id` = :id AND `deleted_at` IS NULL',
+        );
+        $statement->execute($values);
 
         return $statement->rowCount() > 0 || $this->hasNonDeletedCategory($command->categoryId);
     }
@@ -108,12 +118,23 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
     /** {@inheritDoc} */
     public function restore(RestoreCategoryCommand $command, DateTimeImmutable $occurredAt): bool
     {
+        $displayOrder = PdoCategoryRestoredPosition::resolve(
+            $this->pdo,
+            $this->orderingManager,
+            $this->orderingConfig(),
+            $command->categoryId,
+        );
+        if ($displayOrder === false) {
+            return false;
+        }
+
         $statement = $this->pdo->prepare(
             'UPDATE `' . self::CATEGORY_TABLE . '` '
-            . 'SET `deleted_at` = NULL, `updated_at` = :updated_at '
+            . 'SET `deleted_at` = NULL, `display_order` = :display_order, `updated_at` = :updated_at '
             . 'WHERE `id` = :id AND `deleted_at` IS NOT NULL',
         );
         $statement->execute([
+            'display_order' => $displayOrder,
             'updated_at' => $this->formatTimestamp($occurredAt),
             'id' => $command->categoryId,
         ]);
@@ -191,6 +212,17 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
             return null;
         }
         return (int) $value;
+    }
+
+    /** Locks the sibling scope and returns the position after its last non-deleted row. */
+    private function allocateLastPosition(?int $parentId): int
+    {
+        $this->lockCreationScope($parentId);
+        $orderingConfig = $this->orderingConfig();
+
+        return $this->pdo->inTransaction()
+            ? $this->orderingManager->getNextPositionForUpdate($this->pdo, $orderingConfig, $parentId)
+            : $this->orderingManager->getNextPosition($this->pdo, $orderingConfig, $parentId);
     }
 
     /**

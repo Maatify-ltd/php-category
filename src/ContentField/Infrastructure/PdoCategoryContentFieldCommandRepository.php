@@ -14,6 +14,7 @@ use Maatify\Category\ContentField\Contract\CategoryContentFieldCommandRepository
 use Maatify\Category\ContentField\Mutation\Exception\CategoryContentFieldAlreadyExistsException;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
 use Maatify\Category\Common\Infrastructure\PdoCategoryOrderingScope;
+use Maatify\Category\Common\Infrastructure\PdoCategoryRestoredPosition;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use PDO;
@@ -162,12 +163,23 @@ final readonly class PdoCategoryContentFieldCommandRepository implements Categor
         RestoreCategoryContentFieldCommand $command,
         DateTimeImmutable $occurredAt,
     ): bool {
+        $displayOrder = PdoCategoryRestoredPosition::resolve(
+            $this->pdo,
+            $this->orderingManager,
+            $this->orderingConfig(),
+            $command->fieldId,
+        );
+        if ($displayOrder === false) {
+            return false;
+        }
+
         $statement = $this->pdo->prepare(
             'UPDATE `' . self::FIELD_TABLE . '` '
-            . 'SET `deleted_at` = NULL, `updated_at` = :updated_at '
+            . 'SET `deleted_at` = NULL, `display_order` = :display_order, `updated_at` = :updated_at '
             . 'WHERE `id` = :id AND `deleted_at` IS NOT NULL',
         );
         $statement->execute([
+            'display_order' => $displayOrder,
             'updated_at' => $this->formatTimestamp($occurredAt),
             'id' => $command->fieldId,
         ]);

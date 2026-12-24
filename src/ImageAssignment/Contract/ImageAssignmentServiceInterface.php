@@ -44,7 +44,11 @@ interface ImageAssignmentServiceInterface
      */
     public function remove(SoftDeleteCategoryImageAssignmentCommand $command): void;
 
-    /** Restores the deleted assignment under its existing identity with its default flag clear. */
+    /**
+     * Restores the deleted assignment under its existing identity with its default flag clear.
+     * It returns to its stored position, or to the end of its scope when a
+     * non-deleted row holds that position.
+     */
     public function restore(RestoreCategoryImageAssignmentCommand $command): void;
 
     /** Returns visible assignments in the exact language and platform scope under the supplied Role filter. */

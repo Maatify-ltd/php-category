@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Query\Infrastructure;
 
+use Closure;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
+use Maatify\Category\Common\Infrastructure\PdoCategoryOwnerLookup;
 use Maatify\Category\Common\Infrastructure\PdoReadQuerySupport;
 use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Query\Contract\CategoryQueryReaderInterface;
@@ -17,9 +19,11 @@ final readonly class PdoCategoryQueryReader extends PdoReadQuerySupport implemen
 {
     private const CATEGORY_TABLE = 'maa_category_categories';
 
+    /** @param (Closure(): PDO)|null $scopeLookup */
     public function __construct(
         private PDO $pdo,
         private ClockInterface $clock,
+        private ?Closure $scopeLookup = null,
     ) {}
 
     /** {@inheritDoc} */
@@ -88,6 +92,17 @@ final readonly class PdoCategoryQueryReader extends PdoReadQuerySupport implemen
         $statement->execute(['parent_id' => $categoryId]);
 
         return $statement->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    /** {@inheritDoc} */
+    public function findParentIdForRestore(int $categoryId): ?int
+    {
+        return (new PdoCategoryOwnerLookup(
+            $this->pdo,
+            self::CATEGORY_TABLE,
+            'parent_id',
+            $this->scopeLookup,
+        ))->find($categoryId);
     }
 
     private function findCategory(int $categoryId, bool $activeOnly, bool $forUpdate): ?CategoryDTO

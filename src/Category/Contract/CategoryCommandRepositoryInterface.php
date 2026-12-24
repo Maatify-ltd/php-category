@@ -24,13 +24,20 @@ interface CategoryCommandRepositoryInterface
     /** Inserts a record using the supplied mutation time and returns its generated identity. */
     public function create(CreateCategoryCommand $command, DateTimeImmutable $occurredAt): int;
 
-    /** Returns true when the non-deleted Category is moved or already under the requested parent. */
+    /**
+     * Returns true when the non-deleted Category is moved or already under the requested parent.
+     * A different parent assigns the position after its last non-deleted child.
+     */
     public function move(MoveCategoryCommand $command, DateTimeImmutable $occurredAt): bool;
 
     /** Marks a non-deleted row deleted. Returns false when there is no matching non-deleted row. */
     public function softDelete(SoftDeleteCategoryCommand $command, DateTimeImmutable $occurredAt): bool;
 
-    /** Clears the deletion marker. Returns false when there is no matching deleted row. */
+    /**
+     * Clears the deletion marker. Returns false when there is no matching deleted row.
+     * Keeps the stored position unless a non-deleted row in the scope holds it;
+     * otherwise assigns the position after the scope's last non-deleted row.
+     */
     public function restore(RestoreCategoryCommand $command, DateTimeImmutable $occurredAt): bool;
 
     /** Writes the status for a non-deleted row. An unchanged row still counts as success. */
