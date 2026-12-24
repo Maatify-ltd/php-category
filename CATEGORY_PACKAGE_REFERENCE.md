@@ -225,12 +225,17 @@ atomic update. No generic or string-based field update exists.
   It builds all PDO adapters, one shared transaction runner, and one shared
   ordering manager around the supplied primitives.
 - `CategoryFactory::forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup)`
-  returns the same facade with optional lazy scope discovery for Image Assignment
-  defaults. Use it when a Host transaction may have an older MySQL
+  returns the same facade with an optional lazy lookup. Image Assignment defaults
+  use it to discover their scope. Restoring a Category, Content Field, or Image
+  Assignment uses it to discover the parent or owner to lock first. Use it when a Host transaction may have an older MySQL
   `REPEATABLE READ` snapshot. The callback provides a dedicated autocommit MySQL
   PDO connected to the same primary and schema, with exception mode enabled.
-  Only scope discovery uses this connection. All locks and writes stay on the
+  Only this discovery uses the connection. All locks and writes stay on the
   supplied Host PDO.
+- With `create()`, an older Host snapshot can hide the current parent or owner
+  of a restored row. The restore still validates the current parent and allocates
+  from current rows, but it can lock the row before that parent or without
+  locking its owner. Concurrent restores are then more likely to deadlock.
 - `CategoryServiceInterface`/`CategoryService` own Category mutation
   orchestration and Category consumer/management reads only.
 - `ContentServiceInterface`/`ContentService` own Category Content mutation
@@ -968,7 +973,7 @@ Each domain service wraps its orchestrated mutations with the shared
 `TransactionRunnerInterface`. `CategoryFactory` provides
 `PdoTransactionRunner` using the Host's PDO for Category writes, locking reads,
 and Ordering operations. The optional lookup in `forHost()` is a non-locking
-read for Image Assignment defaults. When the Host already owns a transaction
+read for Image Assignment defaults and for the first lock of a restore. When the Host already owns a transaction
 on the main PDO, the shared runner participates and the Host retains commit
 and rollback ownership. Category does not provide a
 local transaction implementation.

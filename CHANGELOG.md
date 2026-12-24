@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   last sibling there instead of keeping its former position number.
 - **Breaking:** Restoring a Category, Content Field, or Image Assignment whose
   position was taken now places it last in its scope. A free position is kept.
+- `CategoryFactory::forHost()` also uses its lookup connection when restoring
+  inside a Host transaction, to lock the current parent or owner first.
+- **Breaking:** The Category, Content Field, and Image Assignment mutation query
+  reader ports each gain a lookup method used by restoration. Custom
+  implementations must add it.
 - Category Content uses the language identity already used by Image Assignments
   and Content Fields. Existing installations must follow the
   [Content schema upgrade](schema/README.md#upgrade-an-existing-category-content-schema).

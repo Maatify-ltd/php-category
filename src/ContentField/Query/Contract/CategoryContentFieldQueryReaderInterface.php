@@ -14,4 +14,10 @@ interface CategoryContentFieldQueryReaderInterface
 
     /** Finds and locks a Category Content Field regardless of soft-delete state. */
     public function findContentFieldByIdForUpdate(int $fieldId): ?CategoryContentFieldDTO;
+
+    /**
+     * Returns the owning Category identity without locking the field, or null when the row is missing.
+     * Restoration calls this before its transaction to choose its first lock.
+     */
+    public function findContentFieldOwnerIdForRestore(int $fieldId): ?int;
 }

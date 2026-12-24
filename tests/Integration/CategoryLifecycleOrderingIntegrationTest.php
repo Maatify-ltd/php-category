@@ -25,10 +25,43 @@ use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use Maatify\Category\Tests\Integration\Support\FixedCategoryClock;
 use PDO;
+use Pdo\Mysql;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegrationTestCase
 {
+    /** @var list<int> */
+    private array $openedConnectionIds = [];
+
+    /** Ends extra sessions on the server so that a failed test cannot block the schema drop. */
+    protected function tearDown(): void
+    {
+        foreach ($this->openedConnectionIds as $id) {
+            try {
+                $this->connection()->exec('KILL ' . $id);
+            } catch (PDOException $exception) {
+                // 1094 means that the session has already ended.
+                if (($exception->errorInfo[1] ?? null) !== 1094) {
+                    throw $exception;
+                }
+            }
+        }
+        parent::tearDown();
+    }
+
+    protected function newConnection(): PDO
+    {
+        $connection = parent::newConnection();
+        $statement = $connection->query('SELECT CONNECTION_ID()');
+        self::assertNotFalse($statement);
+        $id = $statement->fetchColumn();
+        self::assertIsInt($id);
+        $this->openedConnectionIds[] = $id;
+
+        return $connection;
+    }
+
     public function testMoveToAnotherParentTakesTheLastPositionAndKeepsReorderingEffective(): void
     {
         $category = $this->facade($this->connection());
@@ -107,10 +140,7 @@ final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegr
         $second = $this->createRecord($writer, $kind, $owner, 2);
         $this->deleteRecord($writer, $kind, $second);
 
-        $host = $this->newConnection();
-        $host->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-        $host->beginTransaction();
-        $host->query('SELECT COUNT(*) FROM maa_category_categories');
+        $host = $this->beginHostSnapshot();
 
         try {
             $replacement = $this->createRecord($writer, $kind, $owner, 3);
@@ -124,6 +154,92 @@ final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegr
         }
 
         self::assertSame([1, 3, 2], $this->recordOrders($writer, $kind, $first, $second, $replacement));
+    }
+
+    #[DataProvider('unbufferedRestores')]
+    public function testRestoreWorksOnAnUnbufferedConnection(string $kind, bool $positionTaken): void
+    {
+        $writer = $this->facade($this->connection());
+        $owner = $this->createCategory($writer, 'owner');
+        $first = $this->createRecord($writer, $kind, $owner, 1);
+        $second = $this->createRecord($writer, $kind, $owner, 2);
+        $third = $this->createRecord($writer, $kind, $owner, 3);
+        $this->deleteRecord($writer, $kind, $third);
+        if ($positionTaken) {
+            $this->createRecord($writer, $kind, $owner, 4);
+        }
+
+        $this->restoreRecord($this->facade($this->unbufferedConnection()), $kind, $third);
+
+        self::assertSame(
+            [1, 2, $positionTaken ? 4 : 3],
+            $this->recordOrders($writer, $kind, $first, $second, $third),
+        );
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function unbufferedRestores(): array
+    {
+        $cases = [];
+        foreach (self::orderedRecords() as $name => [$kind]) {
+            $cases[$name . ', free position'] = [$kind, false];
+            $cases[$name . ', taken position'] = [$kind, true];
+        }
+
+        return $cases;
+    }
+
+    public function testMoveWorksOnAnUnbufferedConnection(): void
+    {
+        $writer = $this->facade($this->connection());
+        $target = $this->createCategory($writer, 'target');
+        $first = $this->createCategory($writer, 'first', $target);
+        $second = $this->createCategory($writer, 'second', $target);
+        $moved = $this->createCategory($writer, 'moved');
+
+        $this->facade($this->unbufferedConnection())->categories()->move(new MoveCategoryCommand($moved, $target));
+
+        self::assertSame([1, 2, 3], $this->categoryOrders($writer, $first, $second, $moved));
+    }
+
+    #[DataProvider('orderedRecords')]
+    public function testRestoreLocksTheOwnerBeforeATargetMissingFromTheHostSnapshot(string $kind): void
+    {
+        $writer = $this->facade($this->connection());
+        $owner = $this->createCategory($writer, 'owner');
+        $host = $this->beginHostSnapshot();
+        $target = $this->createRecord($writer, $kind, $owner, 1);
+        $this->deleteRecord($writer, $kind, $target);
+
+        $this->assertOwnerIsLockedBeforeTheTarget($host, $kind, $owner, $target);
+    }
+
+    public function testRestoreLocksTheCurrentParentWhenTheHostSnapshotHoldsAnOlderOne(): void
+    {
+        $writer = $this->facade($this->connection());
+        $olderParent = $this->createCategory($writer, 'older-parent');
+        $currentParent = $this->createCategory($writer, 'current-parent');
+        $target = $this->createCategory($writer, 'target', $olderParent);
+        $host = $this->beginHostSnapshot();
+        $writer->categories()->move(new MoveCategoryCommand($target, $currentParent));
+        $this->deleteRecord($writer, 'category', $target);
+
+        $this->assertOwnerIsLockedBeforeTheTarget($host, 'category', $currentParent, $target);
+        self::assertSame($currentParent, $writer->categories()->getById($target)->parentId);
+    }
+
+    public function testRestoreFindsATargetWrittenByTheHostTransaction(): void
+    {
+        $host = $this->beginHostSnapshot();
+        $category = $this->hostFacade($host);
+        $owner = $this->createCategory($category, 'owner');
+        foreach (array_column(self::orderedRecords(), 0) as $kind) {
+            $target = $this->createRecord($category, $kind, $owner, 1);
+            $this->deleteRecord($category, $kind, $target);
+            $this->restoreRecord($category, $kind, $target);
+            self::assertSame([1], $this->recordOrders($category, $kind, $target));
+        }
+        $host->rollBack();
     }
 
     /** @return array<string, array{string}> */
@@ -203,6 +319,72 @@ final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegr
     private function facade(PDO $pdo): CategoryFacadeInterface
     {
         return CategoryFactory::create($pdo, new FixedCategoryClock());
+    }
+
+    private function hostFacade(PDO $host): CategoryFacadeInterface
+    {
+        return CategoryFactory::forHost($host, new FixedCategoryClock(), fn(): PDO => $this->newConnection());
+    }
+
+    private function unbufferedConnection(): PDO
+    {
+        $connection = $this->newConnection();
+        $connection->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, false);
+
+        return $connection;
+    }
+
+    private function beginHostSnapshot(): PDO
+    {
+        $host = $this->newConnection();
+        $host->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $host->beginTransaction();
+        $host->query('SELECT COUNT(*) FROM maa_category_categories');
+
+        return $host;
+    }
+
+    /** Blocks the owner row, then proves that the waiting restore holds no lock on its target. */
+    private function assertOwnerIsLockedBeforeTheTarget(PDO $host, string $kind, int $owner, int $target): void
+    {
+        $category = $this->hostFacade($host);
+        $host->exec('SET SESSION innodb_lock_wait_timeout = 1');
+        $locker = $this->newConnection();
+        $locker->beginTransaction();
+        $locker->query('SELECT id FROM maa_category_categories WHERE id = ' . $owner . ' FOR UPDATE');
+
+        try {
+            try {
+                $this->restoreRecord($category, $kind, $target);
+                self::fail('Restore must wait for the owning Category.');
+            } catch (PDOException $exception) {
+                self::assertSame(1205, $exception->errorInfo[1] ?? null);
+            }
+
+            $table = match ($kind) {
+                'category' => 'maa_category_categories',
+                'field' => 'maa_category_category_content_fields',
+                default => 'maa_category_category_image_assignments',
+            };
+            $probe = $this->newConnection();
+            $probe->beginTransaction();
+            $row = $probe->query("SELECT id FROM {$table} WHERE id = {$target} FOR UPDATE NOWAIT");
+            self::assertNotFalse($row);
+            self::assertSame($target, $row->fetchColumn());
+            $probe->rollBack();
+            $locker->rollBack();
+
+            $this->restoreRecord($category, $kind, $target);
+            $host->commit();
+        } finally {
+            foreach ([$locker, $host] as $connection) {
+                if ($connection->inTransaction()) {
+                    $connection->rollBack();
+                }
+            }
+        }
+
+        self::assertSame([1], $this->recordOrders($this->facade($this->connection()), $kind, $target));
     }
 
     private function createCategory(CategoryFacadeInterface $category, string $code, ?int $parentId = null): int

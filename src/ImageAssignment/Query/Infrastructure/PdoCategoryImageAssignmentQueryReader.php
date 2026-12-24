@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maatify\Category\ImageAssignment\Query\Infrastructure;
 
+use Closure;
+use Maatify\Category\Common\Infrastructure\PdoCategoryOwnerLookup;
 use Maatify\Category\Common\Infrastructure\PdoReadQuerySupport;
 use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentQueryReaderInterface;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
@@ -15,9 +17,11 @@ final readonly class PdoCategoryImageAssignmentQueryReader extends PdoReadQueryS
 {
     private const IMAGE_ASSIGNMENT_TABLE = 'maa_category_category_image_assignments';
 
+    /** @param (Closure(): PDO)|null $scopeLookup */
     public function __construct(
         private PDO $pdo,
         private ClockInterface $clock,
+        private ?Closure $scopeLookup = null,
     ) {}
 
     /** {@inheritDoc} */
@@ -30,6 +34,17 @@ final readonly class PdoCategoryImageAssignmentQueryReader extends PdoReadQueryS
     public function findImageAssignmentByIdForUpdate(int $assignmentId): ?CategoryImageAssignmentDTO
     {
         return $this->findAssignment($assignmentId, true);
+    }
+
+    /** {@inheritDoc} */
+    public function findImageAssignmentOwnerIdForRestore(int $assignmentId): ?int
+    {
+        return (new PdoCategoryOwnerLookup(
+            $this->pdo,
+            self::IMAGE_ASSIGNMENT_TABLE,
+            'category_id',
+            $this->scopeLookup,
+        ))->find($assignmentId);
     }
 
     private function findAssignment(int $assignmentId, bool $forUpdate): ?CategoryImageAssignmentDTO

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Maatify\Category\ContentField\Query\Infrastructure;
 
+use Closure;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
+use Maatify\Category\Common\Infrastructure\PdoCategoryOwnerLookup;
 use Maatify\Category\Common\Infrastructure\PdoReadQuerySupport;
 use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
 use Maatify\Category\ContentField\Query\Contract\CategoryContentFieldQueryReaderInterface;
@@ -17,9 +19,11 @@ final readonly class PdoCategoryContentFieldQueryReader extends PdoReadQuerySupp
 {
     private const CONTENT_FIELD_TABLE = 'maa_category_category_content_fields';
 
+    /** @param (Closure(): PDO)|null $scopeLookup */
     public function __construct(
         private PDO $pdo,
         private ClockInterface $clock,
+        private ?Closure $scopeLookup = null,
     ) {}
 
     /** {@inheritDoc} */
@@ -32,6 +36,17 @@ final readonly class PdoCategoryContentFieldQueryReader extends PdoReadQuerySupp
     public function findContentFieldByIdForUpdate(int $fieldId): ?CategoryContentFieldDTO
     {
         return $this->findField($fieldId, true);
+    }
+
+    /** {@inheritDoc} */
+    public function findContentFieldOwnerIdForRestore(int $fieldId): ?int
+    {
+        return (new PdoCategoryOwnerLookup(
+            $this->pdo,
+            self::CONTENT_FIELD_TABLE,
+            'category_id',
+            $this->scopeLookup,
+        ))->find($fieldId);
     }
 
     private function findField(int $fieldId, bool $forUpdate): ?CategoryContentFieldDTO

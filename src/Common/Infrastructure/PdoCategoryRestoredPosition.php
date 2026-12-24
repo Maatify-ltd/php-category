@@ -20,6 +20,8 @@ final class PdoCategoryRestoredPosition
      * identity has no soft-deleted row.
      *
      * The caller owns the transaction that keeps the scope lock until its write.
+     * Each result is closed before the next statement because the Host may
+     * disable buffered queries.
      */
     public static function resolve(
         PDO $pdo,
@@ -38,6 +40,7 @@ final class PdoCategoryRestoredPosition
         );
         $target->execute(['id' => $id]);
         $row = $target->fetch(PDO::FETCH_NUM);
+        $target->closeCursor();
         if (!is_array($row)) {
             return false;
         }
@@ -55,6 +58,7 @@ final class PdoCategoryRestoredPosition
             "SELECT {$config->quotedIdColumn()} FROM {$table} WHERE {$scopeColumn} <=> :scope FOR UPDATE",
         );
         $scopeLock->execute(['scope' => $scope]);
+        $scopeLock->closeCursor();
 
         // A locking read sees positions committed after the Host snapshot.
         $holder = $pdo->prepare(
@@ -62,7 +66,9 @@ final class PdoCategoryRestoredPosition
             . "AND {$deletedAtColumn} IS NULL AND {$orderColumn} = :position LIMIT 1 FOR UPDATE",
         );
         $holder->execute(['scope' => $scope, 'position' => (int) $storedOrder]);
-        if ($holder->fetchColumn() === false) {
+        $isFree = $holder->fetchColumn() === false;
+        $holder->closeCursor();
+        if ($isFree) {
             return (int) $storedOrder;
         }
 

@@ -60,13 +60,16 @@ final class CategoryFactory
     }
 
     /**
-     * Configures a lazy non-locking scope lookup for Image Assignment defaults.
+     * Configures a lazy non-locking lookup for Host transactions with an older snapshot.
+     *
+     * Image Assignment defaults use it to find their scope. Restores of a Category,
+     * Content Field, or Image Assignment use it to find the parent or owner to lock first.
      *
      * The Host provides a dedicated MySQL PDO to the same primary and schema,
      * with autocommit and exception mode enabled. All writes and locking reads
      * use the original Host PDO.
      *
-     * @param callable(): PDO $openScopeLookup Opens the lookup when the Host snapshot cannot find an assignment.
+     * @param callable(): PDO $openScopeLookup Opens the lookup on first use inside a Host transaction.
      */
     public static function forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup): CategoryFacadeInterface
     {
@@ -89,18 +92,18 @@ final class CategoryFactory
     {
         $transaction = new PdoTransactionRunner($pdo);
         $ordering = new ScopedOrderingManager();
-        $queryReader = new PdoCategoryQueryReader($pdo, $clock);
+        $queryReader = new PdoCategoryQueryReader($pdo, $clock, $scopeLookup);
         $visibleReader = new PdoCategoryReadQuery($pdo, $clock);
         $managementReader = new PdoCategoryManagementReadQuery($pdo, $clock);
         $contentQueryReader = new PdoCategoryContentQueryReader($pdo, $clock);
         $contentVisibleReader = new PdoCategoryContentReadQuery($pdo, $clock);
         $contentManagementReader = new PdoCategoryContentManagementReadQuery($pdo, $clock);
-        $contentFieldQueryReader = new PdoCategoryContentFieldQueryReader($pdo, $clock);
+        $contentFieldQueryReader = new PdoCategoryContentFieldQueryReader($pdo, $clock, $scopeLookup);
         $contentFieldVisibleReader = new PdoCategoryContentFieldReadQuery($pdo, $clock);
         $contentFieldManagementReader = new PdoCategoryContentFieldManagementReadQuery($pdo, $clock);
         $imageRoleQueryReader = new PdoCategoryImageRoleQueryReader($pdo, $clock);
         $imageRoleManagementReader = new PdoCategoryImageRoleManagementReadQuery($pdo, $clock);
-        $imageAssignmentQueryReader = new PdoCategoryImageAssignmentQueryReader($pdo, $clock);
+        $imageAssignmentQueryReader = new PdoCategoryImageAssignmentQueryReader($pdo, $clock, $scopeLookup);
         $imageAssignmentVisibleReader = new PdoCategoryImageAssignmentReadQuery($pdo, $clock);
         $imageAssignmentManagementReader = new PdoCategoryImageAssignmentManagementReadQuery($pdo, $clock);
 

@@ -719,13 +719,19 @@ then lock that scope and verify the assignment on the Host PDO. With
 `CategoryFactory::create()`, discovery uses the Host's snapshot. An older
 `REPEATABLE READ` snapshot can miss an assignment committed by another connection.
 
-When these default operations can run inside an older snapshot, compose the
+Restoring a category, content field, or image assignment locks its parent or
+owning category first. With `create()`, an older snapshot can hide the current
+one, so the restore may lock in another order and is more likely to deadlock
+with concurrent restores.
+
+When these operations can run inside an older snapshot, compose the
 facade with `CategoryFactory::forHost($pdo, $clock, $openScopeLookup)`.
 `$openScopeLookup` is a zero-argument callback that opens a distinct MySQL PDO
 on the same primary and database, with autocommit and exception mode enabled.
-The factory opens and validates it only when an assignment is absent from the
-Host read and reuses a valid connection thereafter. The Host read comes first
-so its own uncommitted assignments remain visible.
+The factory opens and validates it on first use and reuses a valid connection
+thereafter. Default changes use it only when the Host read finds no assignment.
+Restores inside a Host transaction use it first and then fall back to the Host
+connection, so rows written by that transaction are still found.
 
 Every mutation receives its timestamp from the supplied
 `ClockInterface`. Category does not call a global clock, normalize values to

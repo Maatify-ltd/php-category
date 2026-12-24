@@ -107,10 +107,11 @@ final readonly class ImageAssignmentService implements ImageAssignmentServiceInt
     /** {@inheritDoc} */
     public function restore(RestoreCategoryImageAssignmentCommand $command): void
     {
-        $this->transaction->run(function () use ($command): void {
+        // Discover the owner before the package can open its own snapshot.
+        $categoryId = $this->queryReader->findImageAssignmentOwnerIdForRestore($command->assignmentId);
+        $this->transaction->run(function () use ($command, $categoryId): void {
             // Restores share the owning Category lock with creation so that two
             // of them cannot wait on each other's rows in one ordering scope.
-            $categoryId = $this->queryReader->findImageAssignmentById($command->assignmentId)?->categoryId;
             if ($categoryId !== null) {
                 $this->categoryQueryReader->findByIdForUpdate($categoryId);
             }
