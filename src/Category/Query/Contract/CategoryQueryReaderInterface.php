@@ -48,7 +48,7 @@ interface CategoryQueryReaderInterface
 
     /**
      * Returns the parent identity without locking the Category, or null for a root or missing Category.
-     * Restoration calls this before its transaction to choose its first lock.
+     * Restoration calls this before its transaction to choose its first lock. The result can be outdated.
      */
     public function findParentIdForRestore(int $categoryId): ?int;
 }

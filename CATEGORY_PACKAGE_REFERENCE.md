@@ -227,15 +227,21 @@ atomic update. No generic or string-based field update exists.
 - `CategoryFactory::forHost(PDO $pdo, ClockInterface $clock, callable $openScopeLookup)`
   returns the same facade with an optional lazy lookup. Image Assignment defaults
   use it to discover their scope. Restoring a Category, Content Field, or Image
-  Assignment uses it to discover the parent or owner to lock first. Use it when a Host transaction may have an older MySQL
+  Assignment uses it to discover the parent or owner that it tries to lock
+  first. Use it when a Host transaction may have an older MySQL
   `REPEATABLE READ` snapshot. The callback provides a dedicated autocommit MySQL
   PDO connected to the same primary and schema, with exception mode enabled.
   Only this discovery uses the connection. All locks and writes stay on the
   supplied Host PDO.
-- With `create()`, an older Host snapshot can hide the current parent or owner
-  of a restored row. The restore still validates the current parent and allocates
-  from current rows, but it can lock the row before that parent or without
-  locking its owner. Concurrent restores are then more likely to deadlock.
+- Restore lock order is preferred, not guaranteed, because discovery does not
+  lock the row. With `create()`, an older Host snapshot can hide the latest
+  committed parent or owner. `forHost()` finds that committed state, but it
+  cannot see a parent change left uncommitted by the Host transaction. With
+  either factory, the relation can change before the row is locked. The row can
+  then be locked before its current parent, or without its owner, which raises
+  the chance of a deadlock. Current reads on the Host PDO still validate a
+  Category's parent and allocate the position. The Host decides whether to
+  retry. See [DEC-008](docs/decisions/DEC-008-lifecycle-ordering.md).
 - `CategoryServiceInterface`/`CategoryService` own Category mutation
   orchestration and Category consumer/management reads only.
 - `ContentServiceInterface`/`ContentService` own Category Content mutation
@@ -579,6 +585,7 @@ CategoryQueryReaderInterface [internal mutation-support port]
   findActiveByIdForUpdate(int): ?CategoryDTO
   findByIdForUpdate(int): ?CategoryDTO
   hasNonDeletedChildrenForUpdate(int): bool
+  findParentIdForRestore(int): ?int
 
 CategoryContentQueryReaderInterface
   findContentById(int): ?CategoryContentDTO
@@ -590,10 +597,12 @@ CategoryImageRoleQueryReaderInterface
 CategoryImageAssignmentQueryReaderInterface
   findImageAssignmentById(int): ?CategoryImageAssignmentDTO
   findImageAssignmentByIdForUpdate(int): ?CategoryImageAssignmentDTO
+  findImageAssignmentOwnerIdForRestore(int): ?int
 
 CategoryContentFieldQueryReaderInterface
   findContentFieldById(int): ?CategoryContentFieldDTO
   findContentFieldByIdForUpdate(int): ?CategoryContentFieldDTO
+  findContentFieldOwnerIdForRestore(int): ?int
 
 TransactionRunnerInterface (from maatify/php-persistence)
   run(callable $callback): mixed
@@ -648,18 +657,18 @@ PdoCategoryContentCommandRepository(PDO)
 PdoCategoryImageRoleCommandRepository(PDO)
 PdoCategoryImageAssignmentCommandRepository(PDO, ScopedOrderingManager)
 PdoCategoryContentFieldCommandRepository(PDO, ScopedOrderingManager)
-PdoCategoryQueryReader(PDO, ClockInterface)
+PdoCategoryQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryReadQuery(PDO, ClockInterface)
 PdoCategoryManagementReadQuery(PDO, ClockInterface)
 PdoCategoryContentQueryReader(PDO, ClockInterface)
 PdoCategoryContentReadQuery(PDO, ClockInterface)
 PdoCategoryContentManagementReadQuery(PDO, ClockInterface)
-PdoCategoryContentFieldQueryReader(PDO, ClockInterface)
+PdoCategoryContentFieldQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryContentFieldReadQuery(PDO, ClockInterface)
 PdoCategoryContentFieldManagementReadQuery(PDO, ClockInterface)
 PdoCategoryImageRoleQueryReader(PDO, ClockInterface)
 PdoCategoryImageRoleManagementReadQuery(PDO, ClockInterface)
-PdoCategoryImageAssignmentQueryReader(PDO, ClockInterface)
+PdoCategoryImageAssignmentQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryImageAssignmentReadQuery(PDO, ClockInterface)
 PdoCategoryImageAssignmentManagementReadQuery(PDO, ClockInterface)
 PdoTransactionRunner(PDO) [Host wiring from maatify/php-persistence]
@@ -973,7 +982,7 @@ Each domain service wraps its orchestrated mutations with the shared
 `TransactionRunnerInterface`. `CategoryFactory` provides
 `PdoTransactionRunner` using the Host's PDO for Category writes, locking reads,
 and Ordering operations. The optional lookup in `forHost()` is a non-locking
-read for Image Assignment defaults and for the first lock of a restore. When the Host already owns a transaction
+read for Image Assignment defaults and for choosing the first lock of a restore. When the Host already owns a transaction
 on the main PDO, the shared runner participates and the Host retains commit
 and rollback ownership. Category does not provide a
 local transaction implementation.

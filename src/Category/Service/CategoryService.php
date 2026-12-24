@@ -104,7 +104,7 @@ final readonly class CategoryService implements CategoryServiceInterface
         // Discover the parent before the package can open its own snapshot.
         $parentId = $this->queryReader->findParentIdForRestore($command->categoryId);
         $this->transaction->run(function () use ($command, $parentId): void {
-            // Lock the parent first, in the order used by parent soft delete.
+            // Prefer the lock order of parent soft delete: parent, then target.
             // The current row then decides which parent must be non-deleted.
             if ($parentId !== null) {
                 $this->queryReader->findByIdForUpdate($parentId);

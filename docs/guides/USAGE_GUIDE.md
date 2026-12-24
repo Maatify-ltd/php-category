@@ -719,10 +719,13 @@ then lock that scope and verify the assignment on the Host PDO. With
 `CategoryFactory::create()`, discovery uses the Host's snapshot. An older
 `REPEATABLE READ` snapshot can miss an assignment committed by another connection.
 
-Restoring a category, content field, or image assignment locks its parent or
-owning category first. With `create()`, an older snapshot can hide the current
-one, so the restore may lock in another order and is more likely to deadlock
-with concurrent restores.
+Restoring a category, content field, or image assignment discovers its parent or
+owning category without a lock and tries to lock that category first. With
+`create()`, an older snapshot can hide the latest committed one. `forHost()`
+finds it, but neither factory guarantees the lock order, because the relation can
+change before the row is locked. A different order raises the chance of a
+deadlock; current rows still decide the parent check and the position. Your
+application decides whether to retry.
 
 When these operations can run inside an older snapshot, compose the
 facade with `CategoryFactory::forHost($pdo, $clock, $openScopeLookup)`.

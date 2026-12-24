@@ -34,16 +34,23 @@ left a non-deleted Category under a deleted parent.
   Content Field, and Image Assignment restoration keeps its existing
   parent-state contract.
 
-Restoration locks the owning or parent Category, then the row, then its
-ordering scope. Occupancy and allocation use current reads, consistent with
+Restoration discovers the parent or owning Category without locking the target
+and tries to lock that Category first. It then locks the target and its ordering
+scope. Current reads on the Host connection decide the target, a Category's
+parent, position occupancy, and allocation, consistent with
 [DEC-003](DEC-003-current-mutation-scope.md).
+
+This lock order is preferred, not guaranteed. `CategoryFactory::create()` stays
+usable inside a Host transaction and needs no second connection.
+`CategoryFactory::forHost()` finds state committed after an older Host snapshot.
 
 ## Rationale
 
 A position has meaning only among siblings, so a new parent needs a new one.
 Returning to a free position keeps the order an operator last saw. Appending
 when it is taken leaves every other row where it is. Locking the parent first
-matches the order used by parent soft deletion.
+matches the order used by parent soft deletion. An absolute order would need a
+current read of the target, which on one connection locks the target first.
 
 ## Consequences
 
@@ -51,6 +58,18 @@ Moves and restorations can change `display_order`, and restoring a subtree must
 start from its top. They also lock the ordering scope, so concurrent mutations
 of one sibling set can wait or end in a MySQL deadlock, as creation and
 reordering already can. The Host decides whether to retry.
+
+Discovery can return an outdated Category, or none, in these cases:
+
+- With `create()`, an older Host snapshot hides the latest committed relation.
+- With either factory, the relation changes between discovery and the target
+  lock.
+- With `forHost()`, the second connection cannot see a parent change that the
+  Host transaction has not committed.
+
+The target can then be locked before its current parent, or without its owner
+being locked, which raises the chance of a deadlock. Validation and allocation
+still use the current rows.
 
 Positions already tied by an earlier version stay tied until the Host runs the
 [optional repair](../../schema/README.md#repair-positions-tied-by-an-earlier-version).

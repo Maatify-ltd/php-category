@@ -63,7 +63,8 @@ final class CategoryFactory
      * Configures a lazy non-locking lookup for Host transactions with an older snapshot.
      *
      * Image Assignment defaults use it to find their scope. Restores of a Category,
-     * Content Field, or Image Assignment use it to find the parent or owner to lock first.
+     * Content Field, or Image Assignment use it to find the latest committed
+     * parent or owner, which they try to lock first. This does not guarantee the lock order.
      *
      * The Host provides a dedicated MySQL PDO to the same primary and schema,
      * with autocommit and exception mode enabled. All writes and locking reads

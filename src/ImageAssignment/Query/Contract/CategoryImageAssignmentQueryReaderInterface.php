@@ -17,7 +17,7 @@ interface CategoryImageAssignmentQueryReaderInterface
 
     /**
      * Returns the owning Category identity without locking the assignment, or null when the row is missing.
-     * Restoration calls this before its transaction to choose its first lock.
+     * Restoration calls this before its transaction to choose its first lock. The result can be outdated.
      */
     public function findImageAssignmentOwnerIdForRestore(int $assignmentId): ?int;
 }

@@ -8,7 +8,7 @@ use Closure;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
 use PDO;
 
-/** Finds which Category row a restore must lock before it locks its target. */
+/** Discovers which Category row a restore tries to lock before its target. */
 final readonly class PdoCategoryOwnerLookup
 {
     /** @param (Closure(): PDO)|null $scopeLookup */
@@ -24,8 +24,11 @@ final readonly class PdoCategoryOwnerLookup
      *
      * An open Host transaction may hold an older snapshot, and a current read
      * on its connection would lock the target. The separate autocommit lookup
-     * avoids both. Rows written by the Host transaction itself are found on
-     * the Host connection.
+     * avoids both. Rows it cannot see are read on the Host connection.
+     *
+     * The result is not locked and can be outdated: the relation can change
+     * afterwards, and the lookup cannot see an uncommitted Host change.
+     * Callers must validate with current reads.
      */
     public function find(int $id): ?int
     {
