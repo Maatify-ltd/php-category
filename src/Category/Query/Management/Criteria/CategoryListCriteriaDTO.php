@@ -14,6 +14,12 @@ final readonly class CategoryListCriteriaDTO implements \JsonSerializable
     public const DEFAULT_MAX_RESULTS = 100;
     public const MAX_MAX_RESULTS = 100;
 
+    /**
+     * A null status or search adds no filter. The search is trimmed and matches a literal part of the
+     * code; it must be nonblank and at most 100 characters.
+     *
+     * maxResults (1 to 100) bounds list reads only; paginated reads use the page request.
+     */
     public function __construct(
         public ?CategoryStatusEnum $status = null,
         public CategoryDeletedStateEnum $deletedState = CategoryDeletedStateEnum::NON_DELETED,

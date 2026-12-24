@@ -13,7 +13,11 @@ final readonly class UpdateCategoryDisplayOrderCommand implements \JsonSerializa
     public int $categoryId;
     public int $displayOrder;
 
-    /** @param int|string $categoryId */
+    /**
+     * The position is one-based. A position after the last row in the scope selects the last position.
+     *
+     * @param int|string $categoryId
+     */
     public function __construct(mixed $categoryId, int $displayOrder)
     {
         if ($displayOrder < 1) {

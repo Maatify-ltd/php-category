@@ -15,7 +15,12 @@ final readonly class CreateCategoryContentCommand implements \JsonSerializable
     public string $name;
     public ?string $description;
 
-    /** @param int|string $categoryId */
+    /**
+     * The name must be nonblank and at most 255 characters. A null language creates the unlocalized
+     * row; a supplied language must be nonblank and at most 16 characters.
+     *
+     * @param int|string $categoryId
+     */
     public function __construct(
         mixed $categoryId,
         ?string $languageCode,

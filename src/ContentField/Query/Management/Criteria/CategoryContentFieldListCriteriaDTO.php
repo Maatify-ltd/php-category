@@ -14,6 +14,12 @@ final readonly class CategoryContentFieldListCriteriaDTO implements \JsonSeriali
     public const DEFAULT_MAX_RESULTS = 100;
     public const MAX_MAX_RESULTS = 100;
 
+    /**
+     * A null Category, key, or scope adds no filter. In a supplied scope, a null language or platform
+     * matches only null. A key must be nonblank and at most 100 characters.
+     *
+     * maxResults (1 to 100) bounds list reads only; paginated reads use the page request.
+     */
     public function __construct(
         public ?int $categoryId = null,
         public ?string $fieldKey = null,

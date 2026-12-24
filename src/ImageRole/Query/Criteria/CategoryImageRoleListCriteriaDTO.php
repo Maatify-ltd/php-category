@@ -14,6 +14,11 @@ final readonly class CategoryImageRoleListCriteriaDTO implements \JsonSerializab
     public const DEFAULT_MAX_RESULTS = 100;
     public const MAX_MAX_RESULTS = 100;
 
+    /**
+     * A null status selects both statuses.
+     *
+     * maxResults (1 to 100) bounds list reads only; paginated reads use the page request.
+     */
     public function __construct(
         public ?CategoryImageRoleStatusEnum $status = null,
         public CategoryDeletedStateEnum $deletedState = CategoryDeletedStateEnum::NON_DELETED,

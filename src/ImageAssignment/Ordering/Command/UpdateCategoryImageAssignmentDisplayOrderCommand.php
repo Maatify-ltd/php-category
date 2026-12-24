@@ -13,7 +13,11 @@ final readonly class UpdateCategoryImageAssignmentDisplayOrderCommand implements
     public int $assignmentId;
     public int $displayOrder;
 
-    /** @param int|string $assignmentId */
+    /**
+     * The position is one-based. A position after the last row in the scope selects the last position.
+     *
+     * @param int|string $assignmentId
+     */
     public function __construct(mixed $assignmentId, int $displayOrder)
     {
         if ($displayOrder < 1) {

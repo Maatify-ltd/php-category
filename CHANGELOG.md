@@ -55,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The public API and service contracts document the failures of every mutation,
+  including storage and transaction failures. Host static analysis no longer
+  reports a valid `catch` for those failures as unreachable. Source comments
+  also state sort keys, page sizes, one-based positions, and null criteria.
 - Moves and restorations no longer leave two rows on one position, which could
   make a later reorder report success without changing the order. Existing ties
   need the [optional repair](schema/README.md#repair-positions-tied-by-an-earlier-version).

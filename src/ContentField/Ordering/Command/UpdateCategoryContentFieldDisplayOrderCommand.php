@@ -12,7 +12,11 @@ final readonly class UpdateCategoryContentFieldDisplayOrderCommand implements \J
 {
     public int $fieldId;
 
-    /** @param int|string $fieldId */
+    /**
+     * The position is one-based. A position after the last row in the scope selects the last position.
+     *
+     * @param int|string $fieldId
+     */
     public function __construct(mixed $fieldId, public int $displayOrder)
     {
         if ($displayOrder < 1) {

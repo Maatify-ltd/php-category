@@ -13,6 +13,11 @@ final readonly class CategoryContentListCriteriaDTO implements \JsonSerializable
     public const DEFAULT_MAX_RESULTS = 100;
     public const MAX_MAX_RESULTS = 100;
 
+    /**
+     * A null Category selects Content of all Categories.
+     *
+     * maxResults (1 to 100) bounds list reads only; paginated reads use the page request.
+     */
     public function __construct(
         public ?int $categoryId = null,
         public CategoryDeletedStateEnum $deletedState = CategoryDeletedStateEnum::NON_DELETED,
