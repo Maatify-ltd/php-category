@@ -42,7 +42,11 @@ use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Every entry point for a raw identity must reject values that PHP would otherwise coerce to an ID. */
+/**
+ * Every Command and DTO input that accepts an integer or string identity must
+ * reject values that PHP would otherwise coerce to an ID. Methods that declare
+ * an int identity are outside this guarantee.
+ */
 final class RawIdentityInputTest extends TestCase
 {
     /** @param Closure(mixed): object $create */

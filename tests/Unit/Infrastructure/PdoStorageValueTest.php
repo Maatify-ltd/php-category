@@ -25,14 +25,17 @@ final class PdoStorageValueTest extends TestCase
         yield 'integer' => [7, 7];
         yield 'zero' => [0, 0];
         yield 'digit string' => ['7', 7];
+        yield 'zero string' => ['0', 0];
         yield 'largest integer' => [(string) PHP_INT_MAX, PHP_INT_MAX];
         yield 'negative integer' => [-1, null];
         yield 'negative string' => ['-1', null];
         yield 'oversized string' => ['9223372036854775808', null];
+        yield 'longer than the largest integer' => ['10000000000000000000', null];
         yield 'empty string' => ['', null];
         yield 'trailing text' => ['7abc', null];
         yield 'whitespace' => [' 7', null];
         yield 'leading zero' => ['07', null];
+        yield 'double zero' => ['00', null];
         yield 'decimal' => ['7.0', null];
         yield 'float' => [7.0, null];
         yield 'false' => [false, null];

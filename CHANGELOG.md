@@ -36,8 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Breaking:** The Category, Content Field, and Image Assignment mutation query
   reader ports each gain a lookup method used by restoration. Custom
   implementations must add it.
-- **Breaking:** Identity parameters reject booleans, floats, and every other
-  type except integers and strings with `CategoryInvalidArgumentException`.
+- **Breaking:** Command and DTO inputs that accept an integer or string identity
+  now reject every other type with `CategoryInvalidArgumentException`. Methods
+  that declare an `int` identity, such as reads, are unchanged.
   Callers without strict types previously had such values converted to an ID,
   and callers with strict types received a `TypeError`.
 - **Breaking:** The `updateDisplayOrder()` method of the command repository ports

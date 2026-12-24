@@ -347,6 +347,10 @@ strict types. Every rejected identity throws `CategoryInvalidArgumentException`.
 The same rule applies to `CategoryIdDTO`, `CategoryImageAssignmentScopeDTO`,
 and `CategoryImageAssignmentRoleFilterDTO::forRole()`.
 
+Methods that declare an `int` identity, such as the read methods, do not give
+this guarantee. When the calling file does not use strict types, PHP can convert
+a boolean or a float to an integer before the package receives it.
+
 Commands are `final readonly` and implement `JsonSerializable`. Category code,
 content `categoryId`, and content `languageCode` are not mutable through
 an update command.

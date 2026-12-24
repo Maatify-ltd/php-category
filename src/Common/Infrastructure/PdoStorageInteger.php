@@ -10,7 +10,7 @@ final class PdoStorageInteger
     private function __construct() {}
 
     /**
-     * Returns the value of an integer or digit string, or null for any other value.
+     * Returns the value of a non-negative integer or its canonical digit string, or null for any other value.
      *
      * No package column holds a negative number. BIGINT UNSIGNED keys can
      * exceed the PHP integer range, and a cast would silently change them.
@@ -20,12 +20,16 @@ final class PdoStorageInteger
         if (is_int($value)) {
             return $value < 0 ? null : $value;
         }
-        if (!is_string($value) || !ctype_digit($value)) {
+        if (!is_string($value) || !ctype_digit($value) || ($value !== '0' && $value[0] === '0')) {
             return null;
         }
 
-        $integer = filter_var($value, FILTER_VALIDATE_INT);
+        $maximum = (string) PHP_INT_MAX;
+        if (strlen($value) > strlen($maximum)
+            || (strlen($value) === strlen($maximum) && strcmp($value, $maximum) > 0)) {
+            return null;
+        }
 
-        return $integer === false ? null : $integer;
+        return (int) $value;
     }
 }
