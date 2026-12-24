@@ -7,65 +7,77 @@ namespace Maatify\Category\Tests\Integration;
 use DOMDocument;
 use DOMElement;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class CategoryIntegrationResidueTest extends CategoryMySqlIntegrationTestCase
 {
-    /** Runs tests that leave residue on purpose and checks that each one is rejected. */
-    public function testResidueFailsTheTestThatLeavesItAndCleanupStillRuns(): void
-    {
-        $objectsBefore = array_values(array_diff($this->schemaObjects(), $this->packageObjects()));
-        try {
-            $results = $this->runResidueTests();
-            $objectsAfter = $this->schemaObjects();
-        } finally {
-            foreach (['EVENT', 'PROCEDURE', 'VIEW', 'TABLE'] as $type) {
-                $this->connection()->exec("DROP {$type} IF EXISTS residue_" . strtolower($type));
-            }
-        }
+    private const OPEN = 'The test left an open transaction in session ';
+    private const RESIDUE = [
+        'testCleanFirst' => [],
+        'testLeavesTable' => ['The test left TABLE residue_table.'],
+        'testLeavesTableThatReferencesThePackage' => ['The test left TABLE residue_child.'],
+        'testLeavesView' => ['The test left VIEW residue_view.'],
+        'testLeavesTriggerOnItsOwnTable' => ['The test left TABLE residue_table.', 'The test left TRIGGER residue_trigger.'],
+        'testLeavesRoutines' => ['The test left FUNCTION residue_function.', 'The test left PROCEDURE residue_procedure.'],
+        'testLeavesEvent' => ['The test left EVENT residue_event.'],
+        'testLeavesMainTransactionOpen' => [self::OPEN],
+        'testLeavesExtraTransactionOpen' => [self::OPEN],
+        'testFailsWhileHoldingRowLocks' => ['Deliberate test failure.'],
+        'testInspectionFails' => ['Deliberate inspection failure.', 'The test left TABLE residue_table.'],
+        'testEndingOneSessionFails' => [self::OPEN, 'Deliberate session failure.', 'The test left TABLE residue_table.'],
+        'testCleanLast' => [],
+    ];
 
-        $changed = 'The test changed the objects in the database.';
-        $open = 'The test left an open transaction.';
-        $expected = [
-            'testCleanAtTheStart' => null,
-            'testLeavesTable' => $changed,
-            'testLeavesView' => $changed,
-            'testLeavesTrigger' => $changed,
-            'testLeavesProcedure' => $changed,
-            'testLeavesEvent' => $changed,
-            'testRemovesTableOfAnotherTest' => $changed,
-            'testLeavesMainTransactionOpen' => $open,
-            'testLeavesExtraTransactionOpen' => $open,
-            'testFailsWhileHoldingRowLocks' => 'Deliberate failure.',
-            'testCleanAfterResidue' => null,
-        ];
-        self::assertSame(array_keys($expected), array_keys($results));
-        foreach ($expected as $test => $message) {
-            if ($message === null) {
+    /**
+     * A test refuses to start on a database that is not empty, so the clean result
+     * of each neighbor in both orders also proves the cleanup of the test before it.
+     */
+    #[TestWith(['default'])]
+    #[TestWith(['reverse'])]
+    public function testResidueFailsItsTestAndNeverReachesTheNextOne(string $order): void
+    {
+        $this->dropSchema();
+        [$results, $errors] = $this->runResidueTests(1, '--order-by', $order);
+
+        $expectedOrder = array_keys(self::RESIDUE);
+        self::assertSame($order === 'default' ? $expectedOrder : array_reverse($expectedOrder), array_keys($results));
+        foreach (self::RESIDUE as $test => $messages) {
+            if ($messages === []) {
                 self::assertSame('', $results[$test], $test);
-            } else {
+            }
+            foreach ($messages as $message) {
                 self::assertStringContainsString($message, $results[$test], $test);
             }
+            self::assertStringNotContainsString('must be empty before a test', $results[$test], $test);
+            self::assertStringNotContainsString('The cleanup could not remove', $results[$test], $test);
         }
-
-        // The package schema is gone even after failed tests; only the deliberate residue remains.
-        $expectedObjects = [...$objectsBefore, 'EVENT residue_event', 'PROCEDURE residue_procedure', 'VIEW residue_view'];
-        sort($expectedObjects);
-        self::assertSame($expectedObjects, $objectsAfter);
+        // Four tests leave a transaction open. PHPUnit reports three of them, because
+        // testFailsWhileHoldingRowLocks already failed. The error output has all four.
+        self::assertSame(3, substr_count(implode("\n", $results), "\n" . self::OPEN));
+        self::assertSame(4, substr_count($errors, "\n" . self::OPEN));
+        self::assertSame([], $this->schemaObjects($this->connection()));
     }
 
-    /** @return list<string> */
-    private function packageObjects(): array
+    public function testDatabaseThatIsNotEmptyIsRefusedAndLeftUntouched(): void
     {
-        $installed = $this->schemaObjects();
         $this->dropSchema();
-        $objects = array_values(array_diff($installed, $this->schemaObjects()));
-        self::assertCount(7, $objects);
-
-        return $objects;
+        $this->connection()->exec('CREATE TABLE residue_seed (id INT)');
+        try {
+            [$results] = $this->runResidueTests(2, '--filter', 'testClean');
+            self::assertSame(['testCleanFirst', 'testCleanLast'], array_keys($results));
+            foreach ($results as $failure) {
+                self::assertStringContainsString('must be empty before a test. Found: TABLE residue_seed', $failure);
+            }
+            self::assertSame(['TABLE residue_seed'], $this->schemaObjects($this->connection()));
+        } finally {
+            $this->connection()->exec('DROP TABLE residue_seed');
+        }
     }
 
-    /** @return array<string, string> Failure text by test name, empty for a passed test. */
-    private function runResidueTests(): array
+    /**
+     * @return array{array<string, string>, string} Failure text by test name, empty for a passed test, and the error output.
+     */
+    private function runResidueTests(int $expectedExitCode, string $option, string $value): array
     {
         $root = dirname(__DIR__, 2);
         $log = tempnam(sys_get_temp_dir(), 'category-residue-');
@@ -81,17 +93,22 @@ final class CategoryIntegrationResidueTest extends CategoryMySqlIntegrationTestC
                     $root . '/tests/bootstrap.php',
                     '--log-junit',
                     $log,
+                    $option,
+                    $value,
                     $root . '/tests/Fixtures/IntegrationResidue/ResidueIntegrationTest.php',
                 ],
-                [1 => ['pipe', 'w']],
+                [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
                 $pipes,
                 $root,
             );
             self::assertIsResource($process);
             $output = stream_get_contents($pipes[1]);
+            $errors = stream_get_contents($pipes[2]);
             fclose($pipes[1]);
+            fclose($pipes[2]);
             self::assertIsString($output);
-            self::assertSame(1, proc_close($process), $output);
+            self::assertIsString($errors);
+            self::assertSame($expectedExitCode, proc_close($process), $output);
 
             $document = new DOMDocument();
             self::assertTrue($document->load($log), $output);
@@ -110,6 +127,6 @@ final class CategoryIntegrationResidueTest extends CategoryMySqlIntegrationTestC
             $results[$test->getAttribute('name')] = $failure;
         }
 
-        return $results;
+        return [$results, $errors];
     }
 }

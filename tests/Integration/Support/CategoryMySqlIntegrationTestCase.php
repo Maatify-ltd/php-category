@@ -4,56 +4,96 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Tests\Integration\Support;
 
+use Closure;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Throwable;
 use WeakReference;
 
 abstract class CategoryMySqlIntegrationTestCase extends TestCase
 {
-    private const CATEGORY_TABLE = 'maa_category_categories';
-    private const CONTENT_TABLE = 'maa_category_category_contents';
-    private const IMAGE_ASSIGNMENT_TABLE = 'maa_category_category_image_assignments';
-    private const IMAGE_ROLE_TABLE = 'maa_category_category_image_roles';
-    private const CONTENT_FIELD_TABLE = 'maa_category_category_content_fields';
-    private const INSERT_TRIGGER = 'trg_maa_category_categories_parent_not_self_ai';
-    private const UPDATE_TRIGGER = 'trg_maa_category_categories_parent_not_self_bu';
+    private const PACKAGE_DROP_STATEMENTS = [
+        'DROP TRIGGER IF EXISTS `trg_maa_category_categories_parent_not_self_ai`',
+        'DROP TRIGGER IF EXISTS `trg_maa_category_categories_parent_not_self_bu`',
+        'DROP TABLE IF EXISTS `maa_category_category_content_fields`',
+        'DROP TABLE IF EXISTS `maa_category_category_image_assignments`',
+        'DROP TABLE IF EXISTS `maa_category_category_image_roles`',
+        'DROP TABLE IF EXISTS `maa_category_category_contents`',
+        'DROP TABLE IF EXISTS `maa_category_categories`',
+    ];
 
     private ?PDO $connection = null;
 
-    /** @var array<int, WeakReference<PDO>> Extra sessions by their server connection ID. */
-    private array $extraSessions = [];
+    /** @var array<int, WeakReference<PDO>> Sessions opened by the test, by their server connection ID. */
+    private array $sessions = [];
 
-    /** @var list<string> */
-    private array $objectsBeforeTest = [];
+    /** Whether the database was empty before the test, so that everything in it belongs to the test. */
+    private bool $ownsDatabaseObjects = false;
 
     protected function setUp(): void
     {
         // Each test has its own session, so no session state reaches the next test.
-        $this->connection = self::createConnection();
+        $this->connection = $this->newConnection();
         $this->dropSchema();
-        $this->objectsBeforeTest = $this->schemaObjects();
+        $foreignObjects = $this->schemaObjects($this->connection);
+        if ($foreignObjects !== []) {
+            throw new RuntimeException(
+                'The Category test database must be empty before a test. Found: ' . implode(', ', $foreignObjects),
+            );
+        }
+        $this->ownsDatabaseObjects = true;
         $this->installSchema();
     }
 
     /**
-     * Looks for open transactions before the cleanup ends them, always cleans up,
-     * and only then compares the whole database with its state before the test.
+     * Records open transactions before the cleanup ends them, then removes everything
+     * the test left. Each step runs even if an earlier one failed, and every residue
+     * or failed step fails the test.
      */
     protected function tearDown(): void
     {
-        $openTransactions = $this->openTransactions();
-        try {
-            $this->endExtraSessions();
-            $this->dropSchema();
-            $objectsAfterTest = $this->schemaObjects();
-        } finally {
+        if (!$this->ownsDatabaseObjects) {
             $this->connection = null;
+
+            return;
         }
 
-        self::assertSame([], $openTransactions, 'The test left an open transaction.');
-        self::assertSame($this->objectsBeforeTest, $objectsAfterTest, 'The test changed the objects in the database.');
+        $problems = [];
+        foreach ($this->attempt($this->openTransactions(...), $problems) ?? [] as $session) {
+            $problems[] = 'The test left an open transaction in session ' . $session . '.';
+        }
+
+        // A new session cannot be affected by what the test did to its own sessions.
+        $cleanup = $this->attempt(self::createConnection(...), $problems);
+        if ($cleanup !== null) {
+            $this->attempt(static fn() => $cleanup->exec('SET SESSION foreign_key_checks = 0'), $problems);
+            foreach (array_keys($this->sessions) as $id) {
+                $this->attempt(fn() => $this->endSession($cleanup, $id), $problems);
+            }
+            foreach (self::PACKAGE_DROP_STATEMENTS as $statement) {
+                $this->attempt(static fn() => $cleanup->exec($statement), $problems);
+            }
+            foreach ($this->attempt(fn(): array => $this->schemaObjects($cleanup), $problems) ?? [] as $object) {
+                $problems[] = 'The test left ' . $object . '.';
+                [$type, $name] = explode(' ', $object, 2);
+                $this->attempt(
+                    static fn() => $cleanup->exec("DROP {$type} IF EXISTS `" . str_replace('`', '``', $name) . '`'),
+                    $problems,
+                );
+            }
+            foreach ($this->attempt(fn(): array => $this->schemaObjects($cleanup), $problems) ?? [] as $object) {
+                $problems[] = 'The cleanup could not remove ' . $object . '.';
+            }
+        }
+        $this->connection = null;
+
+        if ($problems !== []) {
+            // PHPUnit reports only the first failure, so a test that already failed would hide these.
+            fwrite(STDERR, sprintf("\n%s:\n%s\n", static::class, implode("\n", $problems)));
+        }
+        self::assertSame([], $problems, implode("\n", $problems));
     }
 
     protected function connection(): PDO
@@ -71,9 +111,9 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         $statement = $connection->query('SELECT CONNECTION_ID()');
         $id = $statement === false ? null : $statement->fetchColumn();
         if (!is_int($id)) {
-            throw new RuntimeException('Unable to identify the extra MySQL session.');
+            throw new RuntimeException('Unable to identify the MySQL session.');
         }
-        $this->extraSessions[$id] = WeakReference::create($connection);
+        $this->sessions[$id] = WeakReference::create($connection);
 
         return $connection;
     }
@@ -83,10 +123,10 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
      *
      * @return list<string>
      */
-    protected function schemaObjects(): array
+    protected function schemaObjects(PDO $connection): array
     {
-        $statement = $this->connection()->query(
-            "SELECT CONCAT(TABLE_TYPE, ' ', TABLE_NAME) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() "
+        $statement = $connection->query(
+            "SELECT CONCAT(IF(TABLE_TYPE = 'VIEW', 'VIEW ', 'TABLE '), TABLE_NAME) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() "
             . "UNION ALL SELECT CONCAT('TRIGGER ', TRIGGER_NAME) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() "
             . "UNION ALL SELECT CONCAT(ROUTINE_TYPE, ' ', ROUTINE_NAME) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() "
             . "UNION ALL SELECT CONCAT('EVENT ', EVENT_NAME) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()",
@@ -107,34 +147,48 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         return $objects;
     }
 
-    /** @return list<string> */
-    private function openTransactions(): array
+    /** @return list<int> */
+    protected function openTransactions(): array
     {
-        $open = $this->connection()->inTransaction() ? ['main session'] : [];
-        foreach ($this->extraSessions as $id => $session) {
+        $open = [];
+        foreach ($this->sessions as $id => $session) {
             // PHP closes a released connection, which ends its transaction.
             if ($session->get()?->inTransaction() === true) {
-                $open[] = 'extra session ' . $id;
+                $open[] = $id;
             }
         }
 
         return $open;
     }
 
-    /** Ends extra sessions on the server so that a failed test cannot block the schema drop. */
-    private function endExtraSessions(): void
+    /** Ends a session on the server so that its locks cannot block the cleanup. */
+    protected function endSession(PDO $cleanup, int $id): void
     {
-        foreach (array_keys($this->extraSessions) as $id) {
-            try {
-                $this->connection()->exec('KILL ' . $id);
-            } catch (PDOException $exception) {
-                // 1094 means that the session has already ended.
-                if (($exception->errorInfo[1] ?? null) !== 1094) {
-                    throw $exception;
-                }
+        try {
+            $cleanup->exec('KILL ' . $id);
+        } catch (PDOException $exception) {
+            // 1094 means that the session has already ended.
+            if (($exception->errorInfo[1] ?? null) !== 1094) {
+                throw $exception;
             }
         }
-        $this->extraSessions = [];
+    }
+
+    /**
+     * @template T
+     * @param Closure(): T $step
+     * @param list<string> $problems
+     * @return T|null
+     */
+    private function attempt(Closure $step, array &$problems): mixed
+    {
+        try {
+            return $step();
+        } catch (Throwable $exception) {
+            $problems[] = 'A cleanup step failed: ' . $exception->getMessage();
+
+            return null;
+        }
     }
 
     private static function createConnection(): PDO
@@ -144,10 +198,14 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         $password = self::requiredEnvironmentVariable('CATEGORY_TEST_DB_PASSWORD');
 
         try {
-            return new PDO($dsn, $username, $password, [
+            $connection = new PDO($dsn, $username, $password, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
+            // By default a schema change waits up to a year for a session that still uses the table.
+            $connection->exec('SET SESSION lock_wait_timeout = 10');
+
+            return $connection;
         } catch (PDOException $exception) {
             throw new RuntimeException('Category MySQL integration connection failed.', 0, $exception);
         }
@@ -200,16 +258,8 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
 
     protected function dropSchema(): void
     {
-        $connection = $this->connection();
-        if ($connection->inTransaction()) {
-            $connection->rollBack();
+        foreach (self::PACKAGE_DROP_STATEMENTS as $statement) {
+            $this->connection()->exec($statement);
         }
-        $connection->exec('DROP TRIGGER IF EXISTS `' . self::INSERT_TRIGGER . '`');
-        $connection->exec('DROP TRIGGER IF EXISTS `' . self::UPDATE_TRIGGER . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::CONTENT_FIELD_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::IMAGE_ASSIGNMENT_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::IMAGE_ROLE_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::CONTENT_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::CATEGORY_TABLE . '`');
     }
 }

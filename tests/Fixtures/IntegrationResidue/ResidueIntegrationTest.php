@@ -6,16 +6,20 @@ namespace Maatify\Category\Tests\Fixtures\IntegrationResidue;
 
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use PDO;
+use RuntimeException;
 
 /**
  * Leaves residue on purpose. It is outside the test suites and only
- * CategoryIntegrationResidueTest runs it. The tests depend on their order.
+ * CategoryIntegrationResidueTest runs it. Each test creates all the state it needs.
  */
 final class ResidueIntegrationTest extends CategoryMySqlIntegrationTestCase
 {
-    private ?PDO $heldConnection = null;
+    /** @var list<PDO> Keeps sessions open after the test method returns. */
+    public array $heldConnections = [];
+    private bool $failInspection = false;
+    private ?int $sessionThatCannotEnd = null;
 
-    public function testCleanAtTheStart(): void
+    public function testCleanFirst(): void
     {
         $this->insertCategoryAndCount($this->connection());
         $extra = $this->newConnection();
@@ -25,36 +29,37 @@ final class ResidueIntegrationTest extends CategoryMySqlIntegrationTestCase
 
     public function testLeavesTable(): void
     {
-        self::assertNotFalse($this->connection()->exec('CREATE TABLE residue_table (id INT)'));
+        $this->create('TABLE residue_table (id INT)');
+    }
+
+    public function testLeavesTableThatReferencesThePackage(): void
+    {
+        $this->create(
+            'TABLE residue_child (category_id BIGINT UNSIGNED, '
+            . 'FOREIGN KEY (category_id) REFERENCES maa_category_categories (id))',
+        );
     }
 
     public function testLeavesView(): void
     {
-        self::assertNotFalse($this->connection()->exec('CREATE VIEW residue_view AS SELECT 1 AS one'));
+        $this->create('VIEW residue_view AS SELECT 1 AS one');
     }
 
-    public function testLeavesTrigger(): void
+    public function testLeavesTriggerOnItsOwnTable(): void
     {
-        self::assertNotFalse($this->connection()->exec(
-            'CREATE TRIGGER residue_trigger BEFORE INSERT ON residue_table FOR EACH ROW SET NEW.id = 1',
-        ));
+        $this->create('TABLE residue_table (id INT)');
+        $this->create('TRIGGER residue_trigger BEFORE INSERT ON residue_table FOR EACH ROW SET NEW.id = 1');
     }
 
-    public function testLeavesProcedure(): void
+    public function testLeavesRoutines(): void
     {
-        self::assertNotFalse($this->connection()->exec('CREATE PROCEDURE residue_procedure() SELECT 1'));
+        $this->create('PROCEDURE residue_procedure() SELECT 1');
+        $this->create('FUNCTION residue_function() RETURNS INT DETERMINISTIC RETURN 1');
     }
 
     public function testLeavesEvent(): void
     {
-        self::assertNotFalse($this->connection()->exec(
-            'CREATE EVENT residue_event ON SCHEDULE EVERY 1 YEAR DISABLE DO SELECT 1',
-        ));
-    }
-
-    public function testRemovesTableOfAnotherTest(): void
-    {
-        self::assertNotFalse($this->connection()->exec('DROP TABLE residue_table'));
+        $this->create('EVENT residue_event ON SCHEDULE EVERY 1 YEAR DISABLE DO SELECT 1');
     }
 
     public function testLeavesMainTransactionOpen(): void
@@ -65,22 +70,67 @@ final class ResidueIntegrationTest extends CategoryMySqlIntegrationTestCase
 
     public function testLeavesExtraTransactionOpen(): void
     {
-        $this->heldConnection = $this->newConnection();
-        $this->heldConnection->beginTransaction();
-        $this->insertCategoryAndCount($this->heldConnection);
+        $this->holdRowLock();
     }
 
     public function testFailsWhileHoldingRowLocks(): void
     {
-        $this->heldConnection = $this->newConnection();
-        $this->heldConnection->beginTransaction();
-        $this->insertCategoryAndCount($this->heldConnection);
-        self::fail('Deliberate failure.');
+        $this->holdRowLock();
+        self::fail('Deliberate test failure.');
     }
 
-    public function testCleanAfterResidue(): void
+    public function testInspectionFails(): void
+    {
+        $this->create('TABLE residue_table (id INT)');
+        $this->holdRowLock();
+        $this->failInspection = true;
+    }
+
+    public function testEndingOneSessionFails(): void
+    {
+        $this->create('TABLE residue_table (id INT)');
+        $first = $this->newConnection();
+        $statement = $first->query('SELECT CONNECTION_ID()');
+        self::assertNotFalse($statement);
+        $id = $statement->fetchColumn();
+        self::assertIsInt($id);
+        $this->sessionThatCannotEnd = $id;
+        $this->holdRowLock();
+    }
+
+    public function testCleanLast(): void
     {
         $this->insertCategoryAndCount($this->connection());
+    }
+
+    protected function openTransactions(): array
+    {
+        if ($this->failInspection) {
+            throw new RuntimeException('Deliberate inspection failure.');
+        }
+
+        return parent::openTransactions();
+    }
+
+    protected function endSession(PDO $cleanup, int $id): void
+    {
+        if ($id === $this->sessionThatCannotEnd) {
+            throw new RuntimeException('Deliberate session failure.');
+        }
+        parent::endSession($cleanup, $id);
+    }
+
+    private function create(string $definition): void
+    {
+        self::assertNotFalse($this->connection()->exec('CREATE ' . $definition));
+    }
+
+    private function holdRowLock(): void
+    {
+        $connection = $this->newConnection();
+        $connection->beginTransaction();
+        $this->insertCategoryAndCount($connection);
+        $this->heldConnections[] = $connection;
     }
 
     private function insertCategoryAndCount(PDO $connection): void
