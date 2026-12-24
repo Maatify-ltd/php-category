@@ -152,6 +152,8 @@ final class CategoryStorageContractIntegrationTest extends CategoryMySqlIntegrat
         } catch (CategoryPersistenceException) {
             self::assertSame(1, $this->countRows($table, "`id` = {$first} AND `display_order` = 1"));
             self::assertSame(1, $this->countRows($table, "`id` = {$second} AND `display_order` = 2"));
+        } finally {
+            $this->connection()->exec('DROP TRIGGER `keep_position`');
         }
     }
 

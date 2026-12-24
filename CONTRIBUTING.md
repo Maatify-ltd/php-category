@@ -47,7 +47,6 @@ bash scripts/ci/with-category-mysql.sh --install-schema php examples/category-wo
 CATEGORY_MYSQL_VERSION=8.0.16 CATEGORY_MIGRATION_EXPECTED_MYSQL_VERSION=8.0.16 \
     bash scripts/ci/with-category-mysql.sh bash scripts/ci/check-scope-equality-migration.sh
 composer test:integration
-composer test
 ```
 
 The interpreter check logs the actual PHP version and verifies that it is a
@@ -75,6 +74,18 @@ With `--verify-prepared`, as in CI, it also checks the release presentation and 
 clean Composer installation when the CHANGELOG has an undated release section. It
 reads the committed state, so commit your changes first. See
 [package archive verification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md).
+
+CI runs each test once per job, as `composer test:unit` and
+`composer test:integration`. `composer test` runs both suites together.
+
+Every Integration test uses its own database session. It starts only on an empty
+test database and refuses any other without changing it. If an interrupted run left
+tables in your own test database, empty that database yourself. After each test,
+the shared base class records open transactions, ends the test's sessions, lists
+every table, view, trigger, routine, and event that the package schema does not
+own, and then removes everything the test created. Each cleanup step runs even if another one failed. Any residue or
+failed step fails the test. `CategoryIntegrationResidueTest` proves this with tests
+that leave residue on purpose.
 
 `composer test:integration` and `composer test` need Docker. Both run through the
 MySQL wrapper; `composer test:unit` does not. The MySQL wrapper uses the checkout’s `tests/compose.integration.yaml`.

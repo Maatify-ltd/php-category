@@ -31,37 +31,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class CategoryLifecycleOrderingIntegrationTest extends CategoryMySqlIntegrationTestCase
 {
-    /** @var list<int> */
-    private array $openedConnectionIds = [];
-
-    /** Ends extra sessions on the server so that a failed test cannot block the schema drop. */
-    protected function tearDown(): void
-    {
-        foreach ($this->openedConnectionIds as $id) {
-            try {
-                $this->connection()->exec('KILL ' . $id);
-            } catch (PDOException $exception) {
-                // 1094 means that the session has already ended.
-                if (($exception->errorInfo[1] ?? null) !== 1094) {
-                    throw $exception;
-                }
-            }
-        }
-        parent::tearDown();
-    }
-
-    protected function newConnection(): PDO
-    {
-        $connection = parent::newConnection();
-        $statement = $connection->query('SELECT CONNECTION_ID()');
-        self::assertNotFalse($statement);
-        $id = $statement->fetchColumn();
-        self::assertIsInt($id);
-        $this->openedConnectionIds[] = $id;
-
-        return $connection;
-    }
-
     public function testMoveToAnotherParentTakesTheLastPositionAndKeepsReorderingEffective(): void
     {
         $category = $this->facade($this->connection());

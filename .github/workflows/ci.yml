@@ -100,9 +100,6 @@ jobs:
       - name: MySQL Integration tests
         run: composer test:integration
 
-      - name: Full Category suite
-        run: composer test
-
   category-lowest:
     name: Category lowest dependencies (PHP 8.4)
     runs-on: ubuntu-latest
@@ -149,9 +146,6 @@ jobs:
 
       - name: MySQL Integration tests
         run: composer test:integration
-
-      - name: Full Category suite
-        run: composer test
 
   standalone-consumer:
     name: Standalone external Composer consumer (PHP 8.4)
