@@ -17,6 +17,7 @@ use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
 use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
 use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
@@ -39,9 +40,9 @@ $pdo = new PDO($dsn, $username, $password, [
 $category = CategoryFactory::create($pdo, new SystemClock(new DateTimeZone('UTC')));
 
 /** @return list<int> */
-$childIds = static fn(int $parentId): array => array_map(
-    static fn(CategoryDTO $child): int => $child->id,
-    iterator_to_array($category->categories()->listChildren($parentId), false),
+$ids = static fn(CategoryCollectionDTO $categories): array => array_map(
+    static fn(CategoryDTO $item): int => $item->id,
+    iterator_to_array($categories, false),
 );
 
 $pdo->beginTransaction();
@@ -53,23 +54,23 @@ try {
     $rootId = $category->categories()->create(new CreateCategoryCommand('example-root-' . $suffix));
     $childId = $category->categories()->create(new CreateCategoryCommand($childCode, $rootId));
     $secondId = $category->categories()->create(new CreateCategoryCommand('example-second-' . $suffix, $rootId));
-    if ($childIds($rootId) !== [$childId, $secondId]) {
+    if ($ids($category->categories()->listChildren($rootId)) !== [$childId, $secondId]) {
         throw new RuntimeException('The child categories were not visible in creation order.');
     }
 
     // Positions are one-based within the siblings of one parent.
     $category->categories()->updateDisplayOrder(new UpdateCategoryDisplayOrderCommand($secondId, 1));
-    if ($childIds($rootId) !== [$secondId, $childId]) {
+    if ($ids($category->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
         throw new RuntimeException('The child categories were not reordered.');
     }
 
     // A soft-deleted category keeps its identity and returns to its free position.
     $category->categories()->softDelete(new SoftDeleteCategoryCommand($secondId));
-    if ($childIds($rootId) !== [$childId]) {
+    if ($ids($category->categories()->listChildren($rootId)) !== [$childId]) {
         throw new RuntimeException('The deleted category was still visible.');
     }
     $category->categories()->restore(new RestoreCategoryCommand($secondId));
-    if ($childIds($rootId) !== [$secondId, $childId]) {
+    if ($ids($category->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
         throw new RuntimeException('The category was not restored to its position.');
     }
 
@@ -120,7 +121,7 @@ try {
         new PageRequest(page: 1, perPage: 10, sortBy: 'id'),
     );
     if (
-        $childIds($rootId) !== [$secondId]
+        $ids($category->categories()->listChildren($rootId)) !== [$secondId]
         || count($page->data) !== 1
         || $page->data[0]->id !== $childId
     ) {
