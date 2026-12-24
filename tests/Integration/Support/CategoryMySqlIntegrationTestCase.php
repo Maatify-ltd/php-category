@@ -8,6 +8,7 @@ use PDO;
 use PDOException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use WeakReference;
 
 abstract class CategoryMySqlIntegrationTestCase extends TestCase
 {
@@ -19,41 +20,121 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
     private const INSERT_TRIGGER = 'trg_maa_category_categories_parent_not_self_ai';
     private const UPDATE_TRIGGER = 'trg_maa_category_categories_parent_not_self_bu';
 
-    private static ?PDO $connection = null;
+    private ?PDO $connection = null;
 
-    public static function setUpBeforeClass(): void
-    {
-        self::$connection = self::createConnection();
-    }
+    /** @var array<int, WeakReference<PDO>> Extra sessions by their server connection ID. */
+    private array $extraSessions = [];
 
-    public static function tearDownAfterClass(): void
-    {
-        self::$connection = null;
-    }
+    /** @var list<string> */
+    private array $objectsBeforeTest = [];
 
     protected function setUp(): void
     {
+        // Each test has its own session, so no session state reaches the next test.
+        $this->connection = self::createConnection();
         $this->dropSchema();
+        $this->objectsBeforeTest = $this->schemaObjects();
         $this->installSchema();
     }
 
+    /**
+     * Looks for open transactions before the cleanup ends them, always cleans up,
+     * and only then compares the whole database with its state before the test.
+     */
     protected function tearDown(): void
     {
-        $this->dropSchema();
+        $openTransactions = $this->openTransactions();
+        try {
+            $this->endExtraSessions();
+            $this->dropSchema();
+            $objectsAfterTest = $this->schemaObjects();
+        } finally {
+            $this->connection = null;
+        }
+
+        self::assertSame([], $openTransactions, 'The test left an open transaction.');
+        self::assertSame($this->objectsBeforeTest, $objectsAfterTest, 'The test changed the objects in the database.');
     }
 
     protected function connection(): PDO
     {
-        if (self::$connection === null) {
+        if ($this->connection === null) {
             throw new RuntimeException('Category MySQL integration connection is not initialized.');
         }
 
-        return self::$connection;
+        return $this->connection;
     }
 
     protected function newConnection(): PDO
     {
-        return self::createConnection();
+        $connection = self::createConnection();
+        $statement = $connection->query('SELECT CONNECTION_ID()');
+        $id = $statement === false ? null : $statement->fetchColumn();
+        if (!is_int($id)) {
+            throw new RuntimeException('Unable to identify the extra MySQL session.');
+        }
+        $this->extraSessions[$id] = WeakReference::create($connection);
+
+        return $connection;
+    }
+
+    /**
+     * Lists every table, view, trigger, routine, and event in the test database.
+     *
+     * @return list<string>
+     */
+    protected function schemaObjects(): array
+    {
+        $statement = $this->connection()->query(
+            "SELECT CONCAT(TABLE_TYPE, ' ', TABLE_NAME) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() "
+            . "UNION ALL SELECT CONCAT('TRIGGER ', TRIGGER_NAME) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() "
+            . "UNION ALL SELECT CONCAT(ROUTINE_TYPE, ' ', ROUTINE_NAME) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() "
+            . "UNION ALL SELECT CONCAT('EVENT ', EVENT_NAME) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()",
+        );
+        if ($statement === false) {
+            throw new RuntimeException('Unable to list the objects in the test database.');
+        }
+
+        $objects = [];
+        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $object) {
+            if (!is_string($object)) {
+                throw new RuntimeException('The test database object list is incomplete.');
+            }
+            $objects[] = $object;
+        }
+        sort($objects);
+
+        return $objects;
+    }
+
+    /** @return list<string> */
+    private function openTransactions(): array
+    {
+        $open = $this->connection()->inTransaction() ? ['main session'] : [];
+        foreach ($this->extraSessions as $id => $session) {
+            // PHP closes a released connection, which ends its transaction.
+            if ($session->get()?->inTransaction() === true) {
+                $open[] = 'extra session ' . $id;
+            }
+        }
+
+        return $open;
+    }
+
+    /** Ends extra sessions on the server so that a failed test cannot block the schema drop. */
+    private function endExtraSessions(): void
+    {
+        foreach (array_keys($this->extraSessions) as $id) {
+            try {
+                $this->connection()->exec('KILL ' . $id);
+            } catch (PDOException $exception) {
+                // 1094 means that the session has already ended.
+                if (($exception->errorInfo[1] ?? null) !== 1094) {
+                    throw $exception;
+                }
+            }
+        }
+        $this->extraSessions = [];
     }
 
     private static function createConnection(): PDO
@@ -85,7 +166,7 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         return $value;
     }
 
-    private function installSchema(): void
+    protected function installSchema(): void
     {
         $schemaPath = dirname(__DIR__, 3) . '/schema/category.sql';
         $schema = file_get_contents($schemaPath);
@@ -117,7 +198,7 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         }
     }
 
-    private function dropSchema(): void
+    protected function dropSchema(): void
     {
         $connection = $this->connection();
         if ($connection->inTransaction()) {

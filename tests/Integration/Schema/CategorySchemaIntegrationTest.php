@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Tests\Integration\Schema;
 
+use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use PDO;
 use PDOException;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-final class CategorySchemaIntegrationTest extends TestCase
+final class CategorySchemaIntegrationTest extends CategoryMySqlIntegrationTestCase
 {
     private const CATEGORY_TABLE = 'maa_category_categories';
     private const CONTENT_TABLE = 'maa_category_category_contents';
@@ -18,42 +18,6 @@ final class CategorySchemaIntegrationTest extends TestCase
     private const CONTENT_FIELD_TABLE = 'maa_category_category_content_fields';
     private const INSERT_TRIGGER = 'trg_maa_category_categories_parent_not_self_ai';
     private const UPDATE_TRIGGER = 'trg_maa_category_categories_parent_not_self_bu';
-
-    private static ?PDO $connection = null;
-
-    public static function setUpBeforeClass(): void
-    {
-        $dsn = self::requiredEnvironmentVariable('CATEGORY_TEST_DSN');
-        $username = self::requiredEnvironmentVariable('CATEGORY_TEST_DB_USER');
-        $password = self::requiredEnvironmentVariable('CATEGORY_TEST_DB_PASSWORD');
-
-        try {
-            self::$connection = new PDO($dsn, $username, $password, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_EMULATE_PREPARES => false,
-            ]);
-        } catch (PDOException $exception) {
-            throw new RuntimeException('Category MySQL integration connection failed.', 0, $exception);
-        }
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        self::$connection = null;
-    }
-
-    protected function setUp(): void
-    {
-        $this->dropSchema();
-        $this->installSchema();
-    }
-
-    protected function tearDown(): void
-    {
-        $this->dropSchema();
-        self::assertSame([], $this->tableNames());
-        self::assertSame([], $this->triggerNames());
-    }
 
     public function testSchemaCanBeInstalledAndCleanedUpRepeatedly(): void
     {
@@ -393,83 +357,6 @@ final class CategorySchemaIntegrationTest extends TestCase
         $this->connection()->exec('UPDATE `' . self::CATEGORY_TABLE . '` SET `id` = 10 WHERE `id` = 1');
     }
 
-    private static function requiredEnvironmentVariable(string $name): string
-    {
-        $value = getenv($name);
-
-        if (!is_string($value) || trim($value) === '') {
-            throw new RuntimeException(sprintf('%s must be configured for Category integration tests.', $name));
-        }
-
-        return $value;
-    }
-
-    private function installSchema(): void
-    {
-        $schemaPath = dirname(__DIR__, 3) . '/schema/category.sql';
-        $schema = file_get_contents($schemaPath);
-
-        if ($schema === false) {
-            throw new RuntimeException('Unable to read the canonical Category schema.');
-        }
-
-        $patterns = [
-            '/^[ \t]*--[^\r\n]*(?:\r\n|\n|$)/m',
-            '/^[ \t]*DELIMITER[ \t]+\S+[ \t]*$/mi',
-        ];
-        $schema = preg_replace($patterns, '', $schema);
-
-        if ($schema === null) {
-            throw new RuntimeException('Unable to normalize the canonical Category schema.');
-        }
-
-        $statements = preg_split(
-            '/;\s*(?=CREATE\s+(?:TABLE|TRIGGER)\b)/i',
-            str_replace('$$', ';', trim($schema)),
-            -1,
-            PREG_SPLIT_NO_EMPTY,
-        );
-
-        if (!is_array($statements) || count($statements) !== 7) {
-            throw new RuntimeException('The canonical Category schema must contain exactly five tables and two triggers.');
-        }
-
-        $tableStatements = 0;
-        $triggerStatements = 0;
-
-        foreach ($statements as $statement) {
-            if (trim($statement) === '') {
-                throw new RuntimeException('The canonical Category schema contains an empty statement.');
-            }
-
-            if (preg_match('/(?:^|\n)[ \t]*CREATE\s+TABLE\b/i', $statement) === 1) {
-                $tableStatements++;
-            } elseif (preg_match('/(?:^|\n)[ \t]*CREATE\s+TRIGGER\b/i', $statement) === 1) {
-                $triggerStatements++;
-            } else {
-                throw new RuntimeException('The canonical Category schema contains an unexpected statement.');
-            }
-
-            $this->connection()->exec($statement);
-        }
-
-        if ($tableStatements !== 5 || $triggerStatements !== 2) {
-            throw new RuntimeException('The canonical Category schema must contain exactly five tables and two triggers.');
-        }
-    }
-
-    private function dropSchema(): void
-    {
-        $connection = $this->connection();
-        $connection->exec('DROP TRIGGER IF EXISTS `' . self::INSERT_TRIGGER . '`');
-        $connection->exec('DROP TRIGGER IF EXISTS `' . self::UPDATE_TRIGGER . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::CONTENT_FIELD_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::IMAGE_ASSIGNMENT_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::IMAGE_ROLE_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::CONTENT_TABLE . '`');
-        $connection->exec('DROP TABLE IF EXISTS `' . self::CATEGORY_TABLE . '`');
-    }
-
     private function insertCategory(int $id, ?int $parentId, string $code, string $status): void
     {
         $statement = $this->connection()->prepare(
@@ -774,14 +661,5 @@ final class CategorySchemaIntegrationTest extends TestCase
         self::assertSame($timing, $row['ACTION_TIMING']);
         self::assertSame($event, $row['EVENT_MANIPULATION']);
         self::assertSame(self::CATEGORY_TABLE, $row['EVENT_OBJECT_TABLE']);
-    }
-
-    private function connection(): PDO
-    {
-        if (self::$connection === null) {
-            throw new RuntimeException('Category MySQL integration connection is not initialized.');
-        }
-
-        return self::$connection;
     }
 }

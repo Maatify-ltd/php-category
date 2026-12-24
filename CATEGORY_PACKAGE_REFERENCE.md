@@ -1249,8 +1249,7 @@ The package must pass, where applicable:
 - PHP syntax validation
 - PHPStan level max with zero errors
 - Unit tests
-- Full PHPUnit suite
-- Real MySQL Integration tests with cleanup and repeatability coverage
+- Real MySQL Integration tests with a residue check after each test
 - Workflow syntax validation
 - Standalone external Composer consumer verification through `CategoryFactory`,
   the `CategoryFacade`, and all management and consumer APIs
