@@ -37,7 +37,7 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         // Each test has its own session, so no session state reaches the next test.
         $this->connection = $this->newConnection();
         $this->dropSchema();
-        $foreignObjects = $this->schemaObjects($this->connection);
+        $foreignObjects = $this->schemaObjects($this->connection());
         if ($foreignObjects !== []) {
             throw new RuntimeException(
                 'The Category test database must be empty before a test. Found: ' . implode(', ', $foreignObjects),
