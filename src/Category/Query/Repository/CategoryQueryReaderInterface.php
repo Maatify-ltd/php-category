@@ -16,14 +16,14 @@ interface CategoryQueryReaderInterface
      */
     public function findById(int $categoryId): ?CategoryDTO;
 
-    /** Finds both active and soft-deleted rows so stable codes cannot be reused. */
+    /** Finds both non-deleted and soft-deleted rows so stable codes cannot be reused. */
     public function findByCode(string $code): ?CategoryDTO;
 
     /** Finds only a non-deleted Category for create and move validation. */
     public function findActiveById(int $categoryId): ?CategoryDTO;
 
     /**
-     * Finds and locks an active Category row for the current transaction.
+     * Finds and locks a non-deleted Category row for the current transaction.
      *
      * Implementations MUST execute this lookup with a row lock and callers
      * MUST invoke it inside TransactionRunnerInterface::run().

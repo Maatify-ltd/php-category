@@ -12,7 +12,11 @@ final readonly class UpdateCategoryContentNameCommand implements \JsonSerializab
 {
     public int $contentId;
 
-    /** @param int|string $contentId */
+    /**
+     * The name must be nonblank and at most 255 characters.
+     *
+     * @param int|string $contentId
+     */
     public function __construct(mixed $contentId, public string $name)
     {
         if (trim($name) === '') {

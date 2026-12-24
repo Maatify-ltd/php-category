@@ -19,7 +19,11 @@ final readonly class UpdateCategoryContentCommand implements \JsonSerializable
     public string $name;
     public ?string $description;
 
-    /** @param int|string $contentId */
+    /**
+     * The name must be nonblank and at most 255 characters. A null description clears it.
+     *
+     * @param int|string $contentId
+     */
     public function __construct(mixed $contentId, string $name, ?string $description)
     {
         if (trim($name) === '') {

@@ -14,7 +14,7 @@ use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 
-/** PDO read adapter with explicit active/all-state and locking semantics. */
+/** PDO read adapter with explicit non-deleted/all-state and locking semantics. */
 final readonly class PdoCategoryQueryReader extends PdoReadQuerySupport implements CategoryQueryReaderInterface
 {
     private const CATEGORY_TABLE = 'maa_category_categories';
@@ -55,7 +55,7 @@ final readonly class PdoCategoryQueryReader extends PdoReadQuerySupport implemen
     }
 
     /**
-     * Finds and locks an active Category row for the current transaction.
+     * Finds and locks a non-deleted Category row for the current transaction.
      *
      * Implementations MUST execute this lookup with a row lock and callers
      * MUST invoke it inside TransactionRunnerInterface::run().

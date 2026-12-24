@@ -15,28 +15,57 @@ use Maatify\Category\ImageRole\Query\Criteria\CategoryImageRoleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
-/** Public application contract for ImageRole business mutations and management reads. */
+/**
+ * Public application contract for Image Role mutations and management reads.
+ *
+ * An integer identity below 1 throws CategoryInvalidArgumentException. An invalid
+ * stored or generated value throws CategoryPersistenceException. Driver failures that
+ * are not classified propagate unchanged, usually as PDOException.
+ *
+ * Mutations can also throw Persistence's TransactionExecutionException when the
+ * transaction cannot be settled. After these or a driver failure, a Host that owns the
+ * transaction must check it and the connection before reuse.
+ */
 interface ImageRoleApiInterface
 {
     /**
      * Registers a Role with a globally unique key and returns its identity.
      * Deleted Roles continue to reserve their keys.
+     *
+     * @throws \Maatify\Category\ImageRole\Lifecycle\Exception\CategoryImageRoleAlreadyExistsException When any Role, including a deleted one, has the key.
+     * @throws \Throwable When a storage or transaction operation fails.
      */
     public function create(CreateCategoryImageRoleCommand $command): int;
 
-    /** Sets the status of a non-deleted Role independently of soft deletion. */
+    /**
+     * Sets the status of a non-deleted Role independently of soft deletion.
+     *
+     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException When the Role is missing or deleted.
+     * @throws \Throwable When a storage or transaction operation fails.
+     */
     public function updateStatus(UpdateCategoryImageRoleStatusCommand $command): void;
 
-    /** Marks the Role deleted while keeping its key reserved. */
+    /**
+     * Marks the Role deleted while keeping its key reserved.
+     *
+     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException When the Role is missing or already deleted.
+     * @throws \Throwable When a storage or transaction operation fails.
+     */
     public function softDelete(SoftDeleteCategoryImageRoleCommand $command): void;
 
-    /** Restores a deleted Role with its existing identity and status. */
+    /**
+     * Restores a deleted Role with its existing identity and status.
+     *
+     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException When the Role is missing or not deleted.
+     * @throws \Throwable When a storage or transaction operation fails.
+     */
     public function restore(RestoreCategoryImageRoleCommand $command): void;
 
     /**
      * Finds the Image Role by identity under the requested deletion state, independently of consumer visibility.
      *
-     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException
+     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException When no row matches in the requested deletion state.
+     * @throws \Throwable When a storage or transaction operation fails.
      */
     public function getByIdForManagement(
         int $roleId,
@@ -46,7 +75,9 @@ interface ImageRoleApiInterface
     /**
      * Finds a Role by its exact key and the requested deletion state, independently of consumer visibility.
      *
-     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException
+     * @throws \Maatify\Category\Common\Exception\CategoryInvalidArgumentException When the key is blank or longer than 100 characters.
+     * @throws \Maatify\Category\ImageRole\Exception\CategoryImageRoleNotFoundException When no row matches in the requested deletion state.
+     * @throws \Throwable When a storage or transaction operation fails.
      */
     public function getByKeyForManagement(
         string $roleKey,
@@ -57,7 +88,12 @@ interface ImageRoleApiInterface
     public function listForManagement(CategoryImageRoleListCriteriaDTO $criteria): CategoryImageRoleCollectionDTO;
 
     /**
-     * Returns a management page, base total, and filtered count for Image Role records under the supplied criteria.
+     * Returns a management page, base total, and filtered count for Image Role records
+     * under the supplied criteria.
+     *
+     * The page request sets the page size (20 by default, 1 to 100) and the sort. The
+     * maxResults criterion is not used. Sort keys: role_key, status, id, created_at. The
+     * default is role_key ascending; an unknown key selects it.
      *
      * @return PageResultDTO<CategoryImageRoleDTO>
      */

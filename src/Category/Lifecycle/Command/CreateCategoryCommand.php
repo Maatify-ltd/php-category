@@ -20,7 +20,11 @@ final readonly class CreateCategoryCommand implements \JsonSerializable
     public ?int $parentId;
     public CategoryStatusEnum $status;
 
-    /** @param int|string|null $parentId */
+    /**
+     * The code must be nonblank and at most 100 characters. A null parent creates a root Category.
+     *
+     * @param int|string|null $parentId
+     */
     public function __construct(
         string $code,
         mixed $parentId = null,

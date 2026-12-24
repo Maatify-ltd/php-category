@@ -8,7 +8,7 @@ use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 
-/** Bounded management criteria; scope controls language/platform and roleFilter controls Role matching. */
+/** Bounded management criteria for Image Assignment reads. */
 final readonly class CategoryImageAssignmentListCriteriaDTO implements \JsonSerializable
 {
     public const DEFAULT_MAX_RESULTS = 100;
@@ -16,6 +16,16 @@ final readonly class CategoryImageAssignmentListCriteriaDTO implements \JsonSeri
 
     public CategoryImageAssignmentRoleFilterDTO $roleFilter;
 
+    /**
+     * A null Category or scope adds no filter. In a supplied scope, a null language or platform matches
+     * only null.
+     *
+     * roleFilter controls Role matching. When it is omitted, the scope decides: no scope matches every
+     * Role, a scope without a Role matches only assignments without a Role, and a scope with a Role
+     * matches that Role.
+     *
+     * maxResults (1 to 100) bounds list reads only; paginated reads use the page request.
+     */
     public function __construct(
         public ?int $categoryId = null,
         public ?CategoryImageAssignmentScopeDTO $scope = null,
