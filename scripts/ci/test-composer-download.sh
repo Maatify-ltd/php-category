@@ -93,3 +93,35 @@ expect_result 'a lasting HTTP 503 fails after three attempts' 100 3 "$server/999
 expect_result 'a refused connection fails after three attempts' 100 3 "http://127.0.0.1:$closed_port/package.tar"
 expect_result 'a missing file fails without another attempt' 100 1 "$server/999/404/package.tar"
 expect_result 'a dependency conflict fails without another attempt' 2 1 "$server/0/200/package.tar" '2.0.0'
+
+# A long diagnostic tail must not change how the reported exception is classified.
+# A substitute Composer prints the tail, because the real one cannot be made to.
+mkdir "$fixture/bin"
+cat > "$fixture/bin/composer" <<'SH'
+#!/usr/bin/env bash
+printf 'call\n' >> "$FIXTURE_CALLS"
+if [[ "$(grep -c '' "$FIXTURE_CALLS")" -gt "$FIXTURE_FAILURES" ]]; then
+    exit 0
+fi
+printf 'In CurlDownloader.php line 1027:\n  The "x" file could not be downloaded (HTTP/2 %s )\n' "$FIXTURE_STATUS"
+seq 1 100000
+exit 100
+SH
+chmod +x "$fixture/bin/composer"
+
+# expect_long_output <description> <expected status> <expected calls> <failures> <HTTP status>
+expect_long_output() {
+    local description="$1" expected_status="$2" expected_calls="$3" status=0 calls
+    rm -f -- "$fixture/calls"
+    PATH="$fixture/bin:$PATH" FIXTURE_CALLS="$fixture/calls" FIXTURE_FAILURES="$4" FIXTURE_STATUS="$5" \
+        bash "$download_script" update >"$fixture/long-output" 2>&1 || status=$?
+    calls="$(grep -c '' "$fixture/calls")"
+    if [[ "$status" != "$expected_status" || "$calls" != "$expected_calls" ]]; then
+        printf 'FAIL %s (status %s, calls %s)\n' "$description" "$status" "$calls" >&2
+        exit 1
+    fi
+    printf 'PASS %s\n' "$description"
+}
+expect_long_output 'long output after HTTP 429 is followed by a successful attempt' 0 2 1 429
+expect_long_output 'long output after a lasting HTTP 429 fails after three attempts' 100 3 999 429
+expect_long_output 'long output after a missing file fails without another attempt' 100 1 999 404

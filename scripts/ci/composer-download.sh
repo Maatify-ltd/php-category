@@ -25,10 +25,12 @@ trap 'rm -f -- "$output"' EXIT
 # such as 404, so the reported exception must also name a temporary cause.
 is_temporary_download_failure() {
     [[ "$1" -eq 100 ]] || return 1
-    sed -n '/^In [A-Za-z]*\.php line [0-9]*:/,$p' "$output" | grep -E -q \
+    # grep must read everything: with -q it stops at the first match, sed then gets
+    # SIGPIPE on long output, and pipefail would report a match as a failure.
+    sed -n '/^In [A-Za-z]*\.php line [0-9]*:/,$p' "$output" | grep -E \
         -e 'could not be downloaded \(HTTP/[0-9.]+ (408|429|500|502|503|504)[^0-9]' \
         -e 'curl error (6|7|16|28|55|92) while downloading' \
-        -e 'curl error (35|56) while downloading .*Connection reset by peer'
+        -e 'curl error (35|56) while downloading .*Connection reset by peer' >/dev/null
 }
 
 for attempt in 1 2 3; do
