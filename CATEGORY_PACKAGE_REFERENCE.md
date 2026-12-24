@@ -320,9 +320,14 @@ atomic update. No generic or string-based field update exists.
 
 ### Complete public runtime inventory
 
-The following inventory is generated from the current `src/` tree and is the
-current v1 public API surface. Concrete PDO adapters are public host-wiring classes;
-their public methods implement the corresponding contracts below.
+The following inventory covers the current `src/` tree and is the public API
+surface. Concrete PDO adapters are public host-wiring classes; their public
+methods implement the corresponding contracts below.
+
+The helpers in `Maatify\Category\Common\Repository\Pdo` are internal:
+`PdoCategoryOrderingScope`, `PdoCategoryOwnerLookup`,
+`PdoCategoryRestoredPosition`, `PdoReadQuerySupport`, and `PdoStorageInteger`.
+They support the adapters and can change without notice.
 
 #### Commands and constructors
 
@@ -450,8 +455,11 @@ CategoryContentFieldListCriteriaDTO(?int $categoryId = null,
 ```
 
 All DTOs and collections are `final readonly` and `JsonSerializable`;
-collections also implement typed `IteratorAggregate` and `Countable`. The six
-criteria DTOs reject limits outside `1..100`.
+collections also implement typed `IteratorAggregate` and `Countable`, and provide
+`isEmpty(): bool`. The six criteria DTOs reject limits outside `1..100` and
+expose the bounds as `DEFAULT_MAX_RESULTS` and `MAX_MAX_RESULTS`.
+`CategoryImageRoleDTO::assertValidRoleKey(string $roleKey): void` rejects a blank
+key or one longer than `CategoryImageRoleDTO::MAX_ROLE_KEY_LENGTH` (100).
 
 #### Enums
 
@@ -466,6 +474,9 @@ CategoryImageAssignmentRoleFilterModeEnum: OMITTED = 'omitted',
                                            EXACT_NULL = 'exact_null',
                                            CONCRETE = 'concrete'
 ```
+
+`CategoryContentFieldFormatEnum::assertValue(string $value): void` rejects a value
+that is not valid JSON when the format is `JSON`.
 
 #### Public contracts and method signatures
 
@@ -696,10 +707,18 @@ ImageAssignmentService(CategoryImageAssignmentCommandRepositoryInterface,
                        TransactionRunnerInterface,
                        ClockInterface)
 
+CategoryFacade(CategoryApiInterface, ContentApiInterface, ContentFieldApiInterface,
+               ImageRoleApiInterface, ImageAssignmentApiInterface)
+CategoryApi(CategoryServiceInterface)
+ContentApi(ContentServiceInterface)
+ContentFieldApi(ContentFieldServiceInterface)
+ImageRoleApi(ImageRoleServiceInterface)
+ImageAssignmentApi(ImageAssignmentServiceInterface)
+
 PdoCategoryCommandRepository(PDO, ScopedOrderingManager)
 PdoCategoryContentCommandRepository(PDO)
 PdoCategoryImageRoleCommandRepository(PDO)
-PdoCategoryImageAssignmentCommandRepository(PDO, ScopedOrderingManager)
+PdoCategoryImageAssignmentCommandRepository(PDO, ScopedOrderingManager, ?Closure $scopeLookup = null)
 PdoCategoryContentFieldCommandRepository(PDO, ScopedOrderingManager)
 PdoCategoryQueryReader(PDO, ClockInterface, ?Closure $scopeLookup = null)
 PdoCategoryReadQuery(PDO, ClockInterface)
@@ -717,6 +736,12 @@ PdoCategoryImageAssignmentReadQuery(PDO, ClockInterface)
 PdoCategoryImageAssignmentManagementReadQuery(PDO, ClockInterface)
 PdoTransactionRunner(PDO) [Host wiring from maatify/php-persistence]
 ```
+
+Each API class implements its `*ApiInterface` and delegates to the matching service
+contract: `CategoryServiceInterface`, `ContentServiceInterface`,
+`ContentFieldServiceInterface`, `ImageRoleServiceInterface`, or
+`ImageAssignmentServiceInterface`. A service contract declares the same methods and
+signatures as its API interface.
 
 The concrete adapters implement the public contracts listed above and contain
 no Host framework/container bindings.
@@ -935,6 +960,34 @@ Role predicate, pass `CategoryImageAssignmentRoleFilterDTO::omitted()`. Use
 filter or `::forRole($roleId)` for one concrete Role. Image Role reads are
 management-only and are exposed by `imageRoles()`; they are not part of
 `categories()` or any consumer visibility API.
+
+## Operational reads
+
+The package is **In Scope** for operational reads because it owns persisted
+domain state: the lifecycle, status, order, and scope of Categories, Content,
+Content Fields, Image Roles, and Image Assignments. The management reads are the
+operational read contract. There is no separate reporting API.
+
+| State | Filters |
+| --- | --- |
+| Categories | Status, deleted state, code search, and all, root, or direct children |
+| Content | Category and deleted state |
+| Content Fields | Category, key, exact scope, and deleted state |
+| Image Roles | Status and deleted state |
+| Image Assignments | Category, exact scope, Role, and deleted state |
+
+Each management pagination method also returns `total` and `filtered` counts, so
+a Host can count rows by any supported filter without querying package tables.
+Management reads never change state.
+
+These dimensions are not supported:
+
+- Grouped counts, such as Categories per status in one call.
+- Time windows over the creation, update, or deletion timestamps.
+- An audit history of changes. Rows keep only their latest timestamps.
+
+Host data, such as media details, actors, and language names, stays outside these
+reads. The Host combines it with the returned identities.
 
 ## Persistence contract
 

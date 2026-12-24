@@ -14,19 +14,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   names stored as strings, and PHP-serialized values. There are no aliases. See
   the [name map](docs/guides/NAMESPACE_MIGRATION.md).
 - Require PHP `^8.4` in place of the security patch floors in RC.2. CI now also
-  covers PHP 8.6. The Host remains responsible for running a patched PHP version.
-- Require `maatify/php-persistence:^1.1` in place of the exact `1.0.0-rc.1`
-  trial. Hosts no longer need an RC stability allowance for Persistence.
-  Published RC.2 keeps the dependency recorded at its tag.
-- Reordering and position allocation follow the Persistence Stable contract.
-  Position allocation inside a transaction stops after 64 locking tail reads
-  with the shared `OrderingExecutionException`. A reorder whose transaction or
+  covers PHP 8.6. Every PHP version that RC.2 admits remains eligible. The Host
+  remains responsible for running a patched PHP version.
+- **Breaking:** Require `maatify/php-persistence:^1.1` in place of the exact
+  `1.0.0-rc.1` trial. Hosts must remove the direct RC requirement and stability
+  allowance that the RC.2 installation command added. Published RC.2 keeps the
+  dependency recorded at its tag.
+- **Breaking:** Reordering and position allocation follow the Persistence
+  Stable contract. Position allocation inside a transaction stops after 64
+  locking tail reads with the shared `OrderingExecutionException`. A reorder whose transaction or
   savepoint cannot be settled throws `TransactionExecutionException` or the
   original driver failure. The Host must then check its transaction and
   connection before reuse, as described in the
   [persistence contract](CATEGORY_PACKAGE_REFERENCE.md#persistence-contract).
-- Shared `SortDirectionEnum` cases are named `Asc` and `Desc`. The `ASC` and
-  `DESC` aliases and the backing values still work. Code that reads case names
+- **Breaking:** Shared `SortDirectionEnum` cases are named `Asc` and
+  `Desc`. The `ASC` and `DESC` aliases and the backing values still work. Code that reads case names
   or stores PHP-serialized enum values must be updated.
 - **Breaking:** Restoring a Category under a soft-deleted parent now throws
   `CategoryNotFoundException`. Restore the parent first.
@@ -55,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Composer author email is `support@maatify.dev`.
 - The public API and service contracts document the failures of every mutation,
   including storage and transaction failures. Host static analysis no longer
   reports a valid `catch` for those failures as unreachable. Source comments
@@ -180,5 +183,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `PdoTransactionRunner` with the same PDO used by Category persistence;
   caller-owned outer transactions remain Host-owned.
 
+[Unreleased]: https://github.com/Maatify-ltd/php-category/compare/v1.0.0-rc.2...HEAD
 [1.0.0-rc.2]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/Maatify-ltd/php-category/releases/tag/v1.0.0-rc.1
