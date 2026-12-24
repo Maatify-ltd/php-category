@@ -14,8 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Published RC.2 keeps the dependency recorded at its tag.
 - Reordering and position allocation follow the Persistence Stable contract.
   Position allocation inside a transaction stops after 64 locking tail reads
-  with the shared `OrderingExecutionException`, and an unconfirmed settlement
-  of a reorder is reported as an exception.
+  with the shared `OrderingExecutionException`. A reorder whose transaction or
+  savepoint cannot be settled throws `TransactionExecutionException` or the
+  original driver failure. The Host must then check its transaction and
+  connection before reuse, as described in the
+  [persistence contract](CATEGORY_PACKAGE_REFERENCE.md#persistence-contract).
 - Shared `SortDirectionEnum` cases are named `Asc` and `Desc`. The `ASC` and
   `DESC` aliases and the backing values still work. Code that reads case names
   or stores PHP-serialized enum values must be updated.

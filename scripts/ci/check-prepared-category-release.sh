@@ -18,7 +18,7 @@ verify_presentation() {
     local changelog="$artifact/CHANGELOG.md"
     local readme="$artifact/README.md"
     local version_badge
-    local install_text
+    local install_commands
     local headings
     local escaped_target="${target//-/--}"
 
@@ -40,14 +40,23 @@ verify_presentation() {
     if grep -Fq '[![Install](' "$readme"; then
         fail 'README shows an Install badge for an unpublished candidate.'
     fi
-    install_text="$(tr '\n\\\047\042' '    ' < "$readme" | tr -s '[:space:]' ' ')"
-    if [[ "$install_text" == *"composer require maatify/php-category:$target@RC "* ]]; then
-        consumer_category_constraint="$target@RC"
-    elif [[ "$install_text" == *"composer require maatify/php-category:$target "* ]]; then
-        consumer_category_constraint="$target"
-    else
-        fail 'README does not show the exact scoped Category install command.'
-    fi
+    # Join continued lines and drop shell quotes, then compare whole commands.
+    # The clean probe runs this exact command, so extra arguments must fail.
+    install_commands="$(awk '
+        { line = line $0 }
+        sub(/\\$/, " ", line) { next }
+        { print line; line = "" }
+        END { if (line != "") print line }
+    ' "$readme" | tr -d '\047\042' | tr -s '[:blank:]' ' ' | sed 's/^ //; s/ $//' \
+        | grep -E '(^|[^[:alnum:]_])composer( -[^ ]+)* require( |$)' || true)"
+    case "$install_commands" in
+        "composer require maatify/php-category:$target@RC")
+            consumer_category_constraint="$target@RC" ;;
+        "composer require maatify/php-category:$target")
+            consumer_category_constraint="$target" ;;
+        *)
+            fail 'README must show exactly one Composer install command, limited to the exact Category candidate.' ;;
+    esac
     grep -F "| \`v$target\` |" "$artifact/SECURITY.md" | grep -F 'Prepared Release Candidate' >/dev/null \
         || fail 'SECURITY does not list the exact candidate as prepared.'
     grep -Fq '| Stable release lines | None |' "$artifact/SECURITY.md" \

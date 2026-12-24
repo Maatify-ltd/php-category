@@ -921,9 +921,27 @@ Shared Ordering failures keep their Persistence exception types. Position
 allocation inside a transaction raises
 `Maatify\PhpPersistence\Ordering\Exception\OrderingExecutionException` with
 `TAIL_READ_LIMIT_EXCEEDED` metadata when the scope tail does not stabilize
-within 64 locking reads. A reorder whose rollback or savepoint release cannot be
-confirmed also throws. In both cases the Host still decides how its own
-transaction ends.
+within 64 locking reads.
+
+A reorder also fails when its transaction or savepoint cannot be settled.
+Category does not wrap these failures:
+
+- `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException`
+  reports a transaction or savepoint call that PDO rejected by return value, a Host
+  transaction found inactive when the savepoint opens, or an owned rollback that
+  could not be confirmed.
+- A throwable raised by the driver propagates unchanged, usually as a
+  `PDOException`.
+- When an earlier statement already failed, that original failure is thrown.
+  Cleanup is best effort, and its own failure is not reported.
+
+The Host owns the decision to commit or roll back its transaction, but that
+ownership does not guarantee that the transaction or connection is still usable.
+A deadlock, for example, can end the whole Host transaction on the server. After
+any of these failures, the Host must check and resolve the state of both before
+reusing the PDO. If it cannot establish that state, it should discard the
+connection. The [Persistence Ordering contract](https://github.com/Maatify-ltd/php-persistence/blob/v1.0.0/PHP_PERSISTENCE_PACKAGE_REFERENCE.md#54-scopedorderingmanager)
+defines the underlying behavior.
 
 Default assignment and clearing use the same shared transaction runner and PDO
 instance. The write adapter locks every row in the target generated exact
