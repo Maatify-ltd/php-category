@@ -31,7 +31,11 @@ interface CategoryApiInterface
      */
     public function create(CreateCategoryCommand $command): int;
 
-    /** Moves a Category within the hierarchy. Rejects missing parents and moves that would create a cycle. */
+    /**
+     * Moves a Category within the hierarchy. Rejects missing or deleted parents
+     * and moves that would create a cycle. A different parent places the
+     * Category after its last non-deleted sibling there.
+     */
     public function move(MoveCategoryCommand $command): void;
 
     /**
@@ -40,7 +44,11 @@ interface CategoryApiInterface
      */
     public function softDelete(SoftDeleteCategoryCommand $command): void;
 
-    /** Restores the deleted Category using its existing identity and code. */
+    /**
+     * Restores the deleted Category using its existing identity and code.
+     * Rejects a deleted parent. The Category returns to its stored position,
+     * or to the end of its siblings when a non-deleted row holds that position.
+     */
     public function restore(RestoreCategoryCommand $command): void;
 
     /**

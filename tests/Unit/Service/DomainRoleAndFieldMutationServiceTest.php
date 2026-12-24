@@ -88,6 +88,8 @@ final class DomainRoleAndFieldMutationServiceTest extends TestCase
         self::assertSame(2, $repository->displayOrderUpdated?->displayOrder);
         self::assertSame($fieldId, $repository->softDeleted?->fieldId);
         self::assertSame($fieldId, $repository->restored?->fieldId);
+        // Creation and restoration both lock the owning Category.
+        self::assertSame([5, 5], $reader->lockedIds);
         self::assertSame(5, $transaction->runs);
     }
 

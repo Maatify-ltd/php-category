@@ -787,10 +787,18 @@ ancestor path to be active and non-deleted.
   together; typed `updateName()` and `updateDescription()` operations preserve
   the other field by locking the current row and delegating the same full-form
   write.
+- Content language identity follows MySQL `utf8mb4_unicode_ci` equality. SQL
+  `NULL` stays distinct from every non-null language, including a value with no
+  collation weight.
 - Content creation rejects an existing identity, including a soft-deleted
   row; restoration reuses that same identity.
 - Parent movement rejects direct self-parenting and every indirect cycle,
   including `A → B → C → A`.
+- A Category moved to a different parent takes the position after the last
+  non-deleted sibling there. Moving it to its current parent keeps its position.
+- Restoring a Category requires its parent, when it has one, to be non-deleted;
+  an inactive parent is allowed. Otherwise `CategoryNotFoundException` reports
+  the parent identity.
 - Soft delete is rejected while a Category has non-deleted children.
 - Image Role `role_key` is immutable and globally unique, including after soft
   deletion; restoration preserves the Role identity and status.
@@ -818,7 +826,10 @@ ancestor path to be active and non-deleted.
   same atomic update, so no independent format/value mutation can violate the
   format invariant.
 - Content Field ordering is independent per Category and exact scope, uses
-  explicit reorder commands, and is stable across soft delete/restore.
+  explicit reorder commands, and is unchanged by soft deletion.
+- A restored Category, Image Assignment, or Content Field returns to its stored
+  position while no non-deleted row in its scope holds it. Otherwise it takes
+  the position after the last non-deleted row.
 - Restore reuses the same Category, Content, Image Role, Image Assignment, or
   Content Field identity.
 - Every mutation updates `updated_at` using the Host-provided `ClockInterface`.
@@ -880,9 +891,10 @@ exactly five tables:
 
 The schema uses InnoDB, `utf8mb4`, `ON DELETE RESTRICT`, `ON UPDATE RESTRICT`,
 stable unique keys, status/language/platform/Role `CHECK` enforcement, and
-package-owned self-parent triggers. A stored generated language identity maps
-NULL to one uniqueness value, so MySQL enforces both the single unlocalized
-row and the per-language uniqueness. Content Fields use generated
+package-owned self-parent triggers. A stored generated language identity gives
+NULL its own uniqueness value, so MySQL enforces both the single unlocalized
+row and the per-language uniqueness. Existing installations need the
+[Content schema upgrade](schema/README.md#upgrade-an-existing-category-content-schema). Content Fields use generated
 NULL-normalized language/platform identities for their own immutable
 four-part identity and generated exact-scope ordering keys for locking and
 ordering. Image Assignments use generated NULL-normalized Role/language/platform
@@ -914,7 +926,9 @@ scopes and atomic `updated_at` mutation. Creation retains the existing scope
 lock and delegates allocation to the shared current-read allocator inside the
 application transaction. A direct adapter invocation outside a transaction can
 still use the plain read. Concurrent direct writes require caller-side
-serialization. The shared Ordering manager uses an operation-local savepoint
+serialization. A Category move to a different parent and every restoration of
+an ordered row lock the target scope and read it with current reads. The shared
+Ordering manager uses an operation-local savepoint
 for reorder writes inside a Host-owned transaction.
 
 Shared Ordering failures keep their Persistence exception types. Position

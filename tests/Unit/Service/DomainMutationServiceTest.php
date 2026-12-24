@@ -33,6 +33,7 @@ use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDis
 use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
 use Maatify\Category\Lifecycle\Exception\CategoryCodeAlreadyExistsException;
+use Maatify\Category\Exception\CategoryNotFoundException;
 use Maatify\Category\Hierarchy\Exception\CategoryCycleException;
 use Maatify\Category\Lifecycle\Exception\CategoryHasNonDeletedChildrenException;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
@@ -192,6 +193,38 @@ final class DomainMutationServiceTest extends TestCase
         self::assertNotNull($restored);
         self::assertSame(11, $restored->categoryId);
         self::assertSame(1, $transaction->runs);
+    }
+
+    public function testRestoreLocksTheParentBeforeTheCategory(): void
+    {
+        $queryReader = new InMemoryCategoryQueryReader([
+            $this->category(7, null),
+            $this->category(11, 7, $this->deletedAt()),
+        ]);
+        $commandRepository = new InMemoryCategoryCommandRepository();
+
+        $this->service($commandRepository, $queryReader)->restore(new RestoreCategoryCommand(11));
+
+        self::assertSame(11, $commandRepository->restored?->categoryId);
+        self::assertSame([7, 11, 7], $queryReader->lockedIds);
+    }
+
+    public function testRestoreRejectsADeletedParentBeforeWriting(): void
+    {
+        $queryReader = new InMemoryCategoryQueryReader([
+            $this->category(7, null, $this->deletedAt()),
+            $this->category(11, 7, $this->deletedAt()),
+        ]);
+        $commandRepository = new InMemoryCategoryCommandRepository();
+        $transaction = new InMemoryCategoryTransaction();
+
+        try {
+            $this->service($commandRepository, $queryReader, $transaction)->restore(new RestoreCategoryCommand(11));
+            self::fail('A deleted parent must reject restoration.');
+        } catch (CategoryNotFoundException) {
+            self::assertNull($commandRepository->restored);
+            self::assertSame(1, $transaction->rollbacks);
+        }
     }
 
     public function testStatusAndDisplayOrderMutationsAreDedicatedOperations(): void
@@ -499,6 +532,8 @@ final class DomainMutationServiceTest extends TestCase
         self::assertSame(2, $imageRepository->displayOrderUpdated->displayOrder);
         self::assertSame($createdId, $imageRepository->softDeleted->assignmentId);
         self::assertSame($createdId, $imageRepository->restored->assignmentId);
+        // Creation and restoration both lock the owning Category.
+        self::assertSame([5, 5], $queryReader->lockedIds);
         self::assertSame($createdId, $imageRepository->defaultSet->assignmentId);
         self::assertSame($createdId, $imageRepository->defaultCleared->assignmentId);
         self::assertSame(6, $transaction->runs);

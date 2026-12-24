@@ -109,6 +109,12 @@ final readonly class ContentFieldService implements ContentFieldServiceInterface
     public function restore(RestoreCategoryContentFieldCommand $command): void
     {
         $this->transaction->run(function () use ($command): void {
+            // Restores share the owning Category lock with creation so that two
+            // of them cannot wait on each other's rows in one ordering scope.
+            $categoryId = $this->queryReader->findContentFieldById($command->fieldId)?->categoryId;
+            if ($categoryId !== null) {
+                $this->categoryQueryReader->findByIdForUpdate($categoryId);
+            }
             $this->requireFieldForUpdate($command->fieldId);
 
             if (!$this->commandRepository->restore($command, $this->clock->now())) {

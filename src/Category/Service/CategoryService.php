@@ -102,7 +102,16 @@ final readonly class CategoryService implements CategoryServiceInterface
     public function restore(RestoreCategoryCommand $command): void
     {
         $this->transaction->run(function () use ($command): void {
-            $this->requireCategoryForUpdate($command->categoryId);
+            // Lock the parent first, in the order used by parent soft delete.
+            // The current row then decides which parent must be non-deleted.
+            $storedParentId = $this->queryReader->findById($command->categoryId)?->parentId;
+            if ($storedParentId !== null) {
+                $this->queryReader->findByIdForUpdate($storedParentId);
+            }
+            $category = $this->requireCategoryForUpdate($command->categoryId);
+            if ($category->parentId !== null) {
+                $this->requireActiveCategoryForUpdate($category->parentId);
+            }
 
             if (!$this->commandRepository->restore($command, $this->clock->now())) {
                 throw CategoryNotFoundException::withId($command->categoryId);

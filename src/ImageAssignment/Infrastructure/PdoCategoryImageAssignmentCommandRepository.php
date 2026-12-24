@@ -16,6 +16,7 @@ use Maatify\Category\ImageAssignment\Contract\CategoryImageAssignmentCommandRepo
 use Maatify\Category\ImageAssignment\Assignment\Exception\CategoryImageAssignmentAlreadyExistsException;
 use Maatify\Category\Common\Exception\CategoryPersistenceException;
 use Maatify\Category\Common\Infrastructure\PdoCategoryOrderingScope;
+use Maatify\Category\Common\Infrastructure\PdoCategoryRestoredPosition;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use PDO;
@@ -211,12 +212,23 @@ final readonly class PdoCategoryImageAssignmentCommandRepository implements Cate
         RestoreCategoryImageAssignmentCommand $command,
         DateTimeImmutable $occurredAt,
     ): bool {
+        $displayOrder = PdoCategoryRestoredPosition::resolve(
+            $this->pdo,
+            $this->orderingManager,
+            $this->orderingConfig(),
+            $command->assignmentId,
+        );
+        if ($displayOrder === false) {
+            return false;
+        }
+
         $statement = $this->pdo->prepare(
             'UPDATE `' . self::ASSIGNMENT_TABLE . '` '
-            . 'SET `deleted_at` = NULL, `is_default` = :is_default, `updated_at` = :updated_at '
+            . 'SET `deleted_at` = NULL, `display_order` = :display_order, `is_default` = :is_default, `updated_at` = :updated_at '
             . 'WHERE `id` = :id AND `deleted_at` IS NOT NULL',
         );
         $statement->execute([
+            'display_order' => $displayOrder,
             'updated_at' => $this->formatTimestamp($occurredAt),
             'is_default' => 0,
             'id' => $command->assignmentId,

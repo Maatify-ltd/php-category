@@ -108,6 +108,12 @@ final readonly class ImageAssignmentService implements ImageAssignmentServiceInt
     public function restore(RestoreCategoryImageAssignmentCommand $command): void
     {
         $this->transaction->run(function () use ($command): void {
+            // Restores share the owning Category lock with creation so that two
+            // of them cannot wait on each other's rows in one ordering scope.
+            $categoryId = $this->queryReader->findImageAssignmentById($command->assignmentId)?->categoryId;
+            if ($categoryId !== null) {
+                $this->categoryQueryReader->findByIdForUpdate($categoryId);
+            }
             $this->requireAssignmentForUpdate($command->assignmentId);
 
             if (!$this->commandRepository->restore($command, $this->clock->now())) {

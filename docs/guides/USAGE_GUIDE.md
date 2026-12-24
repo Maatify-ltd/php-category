@@ -143,6 +143,12 @@ checks, not status checks, and direct or indirect cycles are still rejected.
 Soft deletion is blocked while the category has non-deleted children. A
 category's status and display order are independent typed mutations.
 
+A category moved to a different parent becomes the last sibling there; reorder it
+afterwards if it belongs elsewhere. Restoring a category requires its parent to
+be non-deleted, so restore a deleted tree from the top down. Restored categories,
+content fields, and image assignments return to their former position when it is
+free and otherwise become the last item in their scope.
+
 ### Consumer reads
 
 Consumer reads expose only active, non-deleted categories whose complete

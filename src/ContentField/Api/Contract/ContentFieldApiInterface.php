@@ -37,7 +37,11 @@ interface ContentFieldApiInterface
     /** Marks a field deleted while keeping its stable key and scope reserved. */
     public function softDelete(SoftDeleteCategoryContentFieldCommand $command): void;
 
-    /** Restores the deleted field using its existing identity. */
+    /**
+     * Restores the deleted field using its existing identity.
+     * It returns to its stored position, or to the end of its scope when a
+     * non-deleted row holds that position.
+     */
     public function restore(RestoreCategoryContentFieldCommand $command): void;
 
     /** Returns visible fields in the exact nullable language and platform scope, ordered by display order and identity. */

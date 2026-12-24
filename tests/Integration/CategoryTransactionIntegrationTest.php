@@ -15,6 +15,9 @@ use Maatify\Category\ContentField\Mutation\Command\UpdateCategoryContentFieldCom
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
 use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
+use Maatify\Category\ImageRole\Lifecycle\Command\UpdateCategoryImageRoleStatusCommand;
+use Maatify\Category\ImageRole\Lifecycle\Enum\CategoryImageRoleStatusEnum;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDisplayOrderCommand;
 use Maatify\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
@@ -194,6 +197,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
                 CategoryContentFieldFormatEnum::TEXT,
                 'Same value',
             ));
+            $roleId = $writer->imageRoles()->create(new CreateCategoryImageRoleCommand('snapshot-role'));
             self::assertNull($snapshotReader->findById($categoryId));
 
             $consumer->categories()->updateStatus(new UpdateCategoryStatusCommand($categoryId, CategoryStatusEnum::ACTIVE));
@@ -202,6 +206,10 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
             self::assertTrue($host->inTransaction());
             $consumer->contentFields()->update(
                 new UpdateCategoryContentFieldCommand($fieldId, CategoryContentFieldFormatEnum::TEXT, 'Same value'),
+            );
+            self::assertTrue($host->inTransaction());
+            $consumer->imageRoles()->updateStatus(
+                new UpdateCategoryImageRoleStatusCommand($roleId, CategoryImageRoleStatusEnum::ACTIVE),
             );
             self::assertTrue($host->inTransaction());
 

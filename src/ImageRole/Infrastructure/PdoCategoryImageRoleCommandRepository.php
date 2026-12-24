@@ -75,12 +75,11 @@ final readonly class PdoCategoryImageRoleCommandRepository implements CategoryIm
             return true;
         }
 
-        // MySQL reports zero changed rows when the requested status already
-        // matches the stored status. The row was locked by the application
-        // service, so a no-op update is still a successful status operation.
+        // Use a current read because a no-op UPDATE can match a row newer
+        // than the Host transaction's consistent-read snapshot.
         $exists = $this->pdo->prepare(
             'SELECT 1 FROM `' . self::ROLE_TABLE . '` '
-            . 'WHERE `id` = :id AND `deleted_at` IS NULL LIMIT 1',
+            . 'WHERE `id` = :id AND `deleted_at` IS NULL FOR UPDATE',
         );
         $exists->execute(['id' => $command->roleId]);
 

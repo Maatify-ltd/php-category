@@ -42,7 +42,11 @@ interface CategoryImageAssignmentCommandRepositoryInterface
         DateTimeImmutable $occurredAt,
     ): bool;
 
-    /** Clears the deletion marker. Returns false when there is no matching deleted row. */
+    /**
+     * Clears the deletion marker. Returns false when there is no matching deleted row.
+     * Keeps the stored position unless a non-deleted row in the scope holds it;
+     * otherwise assigns the position after the scope's last non-deleted row.
+     */
     public function restore(
         RestoreCategoryImageAssignmentCommand $command,
         DateTimeImmutable $occurredAt,
