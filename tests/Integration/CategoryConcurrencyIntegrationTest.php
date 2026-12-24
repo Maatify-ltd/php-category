@@ -507,6 +507,50 @@ final class CategoryConcurrencyIntegrationTest extends CategoryMySqlIntegrationT
         }
     }
 
+    public function testFailedFirstRootCreationLeavesNoRowInTheHostTransaction(): void
+    {
+        $firstConnection = $this->readCommittedConnection();
+        $firstService = $this->service($firstConnection);
+        $hostConnection = $this->readCommittedConnection();
+        $this->setLockWaitTimeout($hostConnection);
+        $hostService = $this->service($hostConnection);
+        $firstId = null;
+        BeforeCategoryInsertStatement::register(
+            $hostConnection,
+            static function () use ($firstConnection, $firstService, &$firstId): void {
+                $firstConnection->beginTransaction();
+                $firstId = $firstService->create(new CreateCategoryCommand('host-first-root-open'));
+            },
+        );
+
+        try {
+            $hostConnection->beginTransaction();
+            $hostConnection->exec(
+                'INSERT INTO `maa_category_category_image_roles` (`role_key`, `status`, `created_at`, `updated_at`) '
+                . "VALUES ('host-work', 'active', '2026-01-01 00:00:00', '2026-01-01 00:00:00')",
+            );
+            try {
+                $hostService->create(new CreateCategoryCommand('host-first-root-failed'));
+                self::fail('The creation must wait for the uncommitted root on its position.');
+            } catch (PDOException $exception) {
+                self::assertSame(1205, $exception->errorInfo[1] ?? null, $exception->getMessage());
+            }
+
+            self::assertTrue($hostConnection->inTransaction());
+            $hostConnection->commit();
+            $firstConnection->commit();
+
+            self::assertIsInt($firstId);
+            self::assertSame([$firstId => 1], $this->ordersForScope($this->connection(), null));
+            $hostWork = $this->connection()->query('SELECT `role_key` FROM `maa_category_category_image_roles`');
+            self::assertNotFalse($hostWork);
+            self::assertSame(['host-work'], $hostWork->fetchAll(PDO::FETCH_COLUMN));
+        } finally {
+            $this->closeConnection($firstConnection);
+            $this->closeConnection($hostConnection);
+        }
+    }
+
     public function testConcurrentContentCreationCannotDuplicateLogicalIdentity(): void
     {
         $service = $this->service($this->connection());

@@ -18,6 +18,7 @@ use Maatify\Category\Common\Repository\Pdo\PdoCategoryRestoredPosition;
 use Maatify\Category\Common\Repository\Pdo\PdoStorageInteger;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
+use Maatify\PhpPersistence\Transaction\Repository\PdoSavepointTransactionRunner;
 use PDO;
 use PDOException;
 
@@ -35,7 +36,23 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
     public function create(CreateCategoryCommand $command, DateTimeImmutable $occurredAt): int
     {
         $displayOrder = $this->allocateLastPosition($command->parentId);
+        if ($command->parentId !== null || $displayOrder !== 1 || !$this->pdo->inTransaction()) {
+            return $this->insert($command, $displayOrder, $occurredAt);
+        }
 
+        // The savepoint removes the inserted row from a Host transaction when the position check fails.
+        return (new PdoSavepointTransactionRunner($this->pdo))->run(
+            function () use ($command, $displayOrder, $occurredAt): int {
+                $id = $this->insert($command, $displayOrder, $occurredAt);
+                $this->separateFirstRootPosition($id);
+
+                return $id;
+            },
+        );
+    }
+
+    private function insert(CreateCategoryCommand $command, int $displayOrder, DateTimeImmutable $occurredAt): int
+    {
         $statement = $this->pdo->prepare(
             'INSERT INTO `' . self::CATEGORY_TABLE . '` '
             . '(`parent_id`, `code`, `status`, `display_order`, `created_at`, `updated_at`, `deleted_at`) '
@@ -63,9 +80,6 @@ final readonly class PdoCategoryCommandRepository implements CategoryCommandRepo
         $id = PdoStorageInteger::parse($this->pdo->lastInsertId());
         if ($id === null || $id < 1) {
             throw CategoryPersistenceException::invalidAutoIncrementIdentity();
-        }
-        if ($command->parentId === null && $displayOrder === 1 && $this->pdo->inTransaction()) {
-            $this->separateFirstRootPosition($id);
         }
 
         return $id;
