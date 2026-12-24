@@ -72,7 +72,7 @@ of the release presentation and Composer requirements.
 
 CI invokes `--verify-prepared`. It reads the undated version from the specified
 commit's CHANGELOG and runs only the structural comparison when there is none. The
-version can be a release candidate, such as `1.0.0-rc.3`, or a Stable release, such
+version can be a release candidate, such as `1.0.0-rc.4`, or a Stable release, such
 as `1.0.0`. Pass `--release-candidate <version>` to check one exact version of
 either kind.
 
@@ -228,6 +228,20 @@ A failed verification does not make a version unpublished. The version stays
 Published while Composer can still resolve and install it. When the command prints
 `Publication State: RE-VERIFY`, or other evidence contradicts availability, check
 the availability again before you state either.
+
+### Published v1.0.0-rc.3
+
+**Published Artifact Verification passed.** The verifier installed Category
+`v1.0.0-rc.3` from Packagist via ZIP `dist` at
+`df8531cc81e4d7603720046700ea9675a323e241`, using PHP 8.5.13 and Composer 2.11.3.
+Every installed entry matched the content recorded and accepted at qualification.
+`maatify/php-persistence` resolved to `v1.2.0`. The strict Composer audit passed.
+
+**Published Consumer Verification Harness passed twice.** The unmodified harness from
+the release SHA ran in two isolated Composer projects with the package installed from
+Packagist, on separate MySQL 8.0.16 databases. Each run verified 153 public types,
+Host transaction control, and concurrent creation, and left no package tables or
+triggers. [Published RC.3 verification in PR #92](https://github.com/Maatify-ltd/php-category/pull/92#issuecomment-8041327961).
 
 ### Published v1.0.0-rc.2
 

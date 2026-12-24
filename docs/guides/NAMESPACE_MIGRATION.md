@@ -17,8 +17,7 @@ their RC.2 namespace, including `Factory\CategoryFactory` and
 ## Update the Composer requirements
 
 The RC.2 installation command added `maatify/php-persistence:1.0.0-rc.1@RC` to your
-project, which conflicts with RC.3. After RC.3 is published on Packagist, remove that
-requirement without an update, then require RC.3 with its dependencies:
+project, which conflicts with RC.3. Remove that requirement without an update, then require RC.3 with its dependencies:
 
 ```bash
 composer remove --no-update maatify/php-persistence
