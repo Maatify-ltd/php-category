@@ -54,11 +54,22 @@ A Host that implements the contracts or constructs the classes itself, without
 - The `CategoryService`, `ContentService`, `ContentFieldService`, and
   `ImageAssignmentService` constructors no longer take the visible read port. Pass it
   to the matching `*ConsumerService`.
+- Implementations of the four visible read ports, such as `CategoryReadQueryInterface`,
+  add the paginated methods.
 - The `CategoryFacade` constructor takes a `CategoryConsumerFacadeInterface` as its last
   argument.
 
 The [Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md#public-contracts-and-method-signatures)
 lists every signature.
+
+## Check JSON Content Field values
+
+The create and full update Commands now reject JSON beyond the
+[storage limits](../../CATEGORY_PACKAGE_REFERENCE.md#json-value-checks) when they are
+constructed. `updateValue()` rejects it before the write. A Host that builds Commands
+from external input must handle `CategoryInvalidArgumentException` there instead of
+expecting a later `PDOException`. Stored values stay readable, and no data change is
+needed.
 
 ## Renamed classes
 

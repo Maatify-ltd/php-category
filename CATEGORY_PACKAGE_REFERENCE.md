@@ -100,7 +100,8 @@ of each key.
 Each field declares an exact lowercase `text`, `html`, or `json` format and
 stores its value as `LONGTEXT`. The database format column uses the
 case-sensitive `utf8mb4_bin` collation, and the package validates JSON syntax
-when the declared format is `json`; HTML sanitization/rendering and JSON schema
+and the [JSON storage limits](#json-value-checks) when the declared format is
+`json`; HTML sanitization/rendering and JSON schema
 validation remain Host responsibilities. Display order is independent for each
 Category and exact scope, with deterministic `display_order, id` reads and
 explicit reorder commands.
@@ -318,7 +319,8 @@ atomic update. No generic or string-based field update exists.
 - Consumer visibility list methods accept only the typed
   `CategoryVisibleListCriteriaDTO`, which bounds each call to 1–100 rows. It
   exposes no status or deleted-state override, preserving consumer visibility
-  semantics and the complete ancestor rule.
+  semantics and the complete ancestor rule. The paginated consumer methods apply
+  the same rules and reach the rows beyond that bound.
 - `CategoryManagementReadQueryInterface` is the dedicated management Category
   read port. Content, Content Field, Image Role, and Image Assignment each
   expose a separate management read port in their own domain boundary.
@@ -484,8 +486,27 @@ CategoryImageAssignmentRoleFilterModeEnum: OMITTED = 'omitted',
                                            CONCRETE = 'concrete'
 ```
 
-`CategoryContentFieldFormatEnum::assertValue(string $value): void` rejects a value
-that is not valid JSON when the format is `JSON`.
+#### JSON value checks
+
+`CategoryContentFieldFormatEnum` has two public checks. Both throw
+`CategoryInvalidArgumentException` and accept every `TEXT` and `HTML` value.
+
+- `assertValue(string $value): void` checks JSON syntax. `CategoryContentFieldDTO`
+  uses it, so a stored value stays readable even when a new write would reject it.
+- `assertStorableValue(string $value): void` adds the storage limits. The create and
+  full update Commands apply it in their constructors. `updateValue()` applies it
+  with the stored format, before the write.
+
+The storage limits reject JSON that a supported MySQL version cannot store:
+
+- at most 100 nested arrays and objects;
+- every number, and its integer part alone, fits the double-precision range;
+- every exponent is at most 308, including for a zero such as `0e309`.
+
+The limits apply to every number in the source text, including the earlier values of
+a repeated object key. Digits inside strings are not numbers. Repeated keys are
+allowed, and the value is stored unchanged. A few unusual spellings that some MySQL
+versions accept, such as `0.001e311`, are also rejected.
 
 #### Public contracts and method signatures
 
@@ -567,15 +588,20 @@ CategoryConsumerApiInterface [src/Category/Query/Consumer/Facade]
   getById(int): CategoryDTO
   listRootCategories(CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
   listChildren(int, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
+  paginateRootCategories(PageRequest): PageResultDTO<CategoryDTO>
+  paginateChildren(int, PageRequest): PageResultDTO<CategoryDTO>
 
 ContentConsumerApiInterface [src/Content/Query/Consumer/Facade]
   listVisibleForCategory(int, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryContentCollectionDTO
+  paginateVisibleForCategory(int, PageRequest): PageResultDTO<CategoryContentDTO>
 
 ContentFieldConsumerApiInterface [src/ContentField/Query/Consumer/Facade]
   listVisibleForCategory(int, CategoryContentFieldScopeDTO, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryContentFieldCollectionDTO
+  paginateVisibleForCategory(int, CategoryContentFieldScopeDTO, PageRequest): PageResultDTO<CategoryContentFieldDTO>
 
 ImageAssignmentConsumerApiInterface [src/ImageAssignment/Query/Consumer/Facade]
   listVisibleForCategory(int, CategoryImageAssignmentScopeDTO, CategoryVisibleListCriteriaDTO = new CategoryVisibleListCriteriaDTO()): CategoryImageAssignmentCollectionDTO
+  paginateVisibleForCategory(int, CategoryImageAssignmentScopeDTO, PageRequest): PageResultDTO<CategoryImageAssignmentDTO>
 
 CategoryCommandRepositoryInterface
   create(CreateCategoryCommand, DateTimeImmutable): int
@@ -616,15 +642,20 @@ CategoryReadQueryInterface [Category domain]
   findVisibleById(int): ?CategoryDTO
   listVisibleRootCategories(CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
   listVisibleChildren(int $parentId, CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO()): CategoryCollectionDTO
+  paginateVisibleRootCategories(PageRequest $pageRequest): PageResultDTO<CategoryDTO>
+  paginateVisibleChildren(int $parentId, PageRequest $pageRequest): PageResultDTO<CategoryDTO>
 
 CategoryContentReadQueryInterface
   listVisibleContents(int $categoryId, CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO()): CategoryContentCollectionDTO
+  paginateVisibleContents(int $categoryId, PageRequest $pageRequest): PageResultDTO<CategoryContentDTO>
 
 CategoryContentFieldReadQueryInterface
   listVisibleContentFields(int $categoryId, CategoryContentFieldScopeDTO $scope, CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO()): CategoryContentFieldCollectionDTO
+  paginateVisibleContentFields(int $categoryId, CategoryContentFieldScopeDTO $scope, PageRequest $pageRequest): PageResultDTO<CategoryContentFieldDTO>
 
 CategoryImageAssignmentReadQueryInterface
   listVisibleImageAssignments(int $categoryId, CategoryImageAssignmentScopeDTO $scope, CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO()): CategoryImageAssignmentCollectionDTO
+  paginateVisibleImageAssignments(int $categoryId, CategoryImageAssignmentScopeDTO $scope, PageRequest $pageRequest): PageResultDTO<CategoryImageAssignmentDTO>
 
 CategoryManagementReadQueryInterface [Category domain]
   findById(int, CategoryDeletedStateEnum): ?CategoryDTO
@@ -821,9 +852,11 @@ means exact NULL/NULL scope.
 Consumer Category lists use the same maximum of 100 through their separate
 criteria DTO; root and child lists use `display_order, id`, and Content
 lists use `language_code, id`. The bound is applied by the persistence query
-with a typed integer parameter; paginated management queries use the shared
-Persistence pagination contract and do not change the consumer visibility or
-deleted/status semantics.
+with a typed integer parameter. Paginated consumer reads use the predicates of
+the matching list, so `total` and `filtered` both count only visible rows. They
+sort by the same contractual order and accept only that key or `id`. Paginated
+management and consumer queries use the shared Persistence pagination contract
+and do not change the consumer visibility or deleted/status semantics.
 
 ### Content parent-state contract
 
@@ -933,8 +966,8 @@ ancestor path to be active and non-deleted.
   NULL-safe database identity values.
 - Content Field keys support all four exact nullable language/platform scopes;
   the same key may exist in different scopes without fallback between them.
-- Content Field formats are exact lowercase `text`, `html`, and `json`; declared JSON values
-  must be syntactically valid, while Host HTML/semantic validation is outside
+- Content Field formats are exact lowercase `text`, `html`, and `json`; written JSON values
+  must have valid syntax and fit the [storage limits](#json-value-checks), while Host HTML/semantic validation is outside
   the package.
 - Content Field full-form updates change `format` and `value` atomically. The
   typed `updateValue()` operation preserves the current format and uses that
@@ -974,6 +1007,8 @@ Visible query methods:
 - Read Category Contents.
 - Read Image Assignments for an exact language/platform/Role scope.
 - Read Content Fields for an exact language/platform scope.
+
+Each list also has a paginated counterpart with the same rules.
 
 They exclude soft-deleted and inactive Categories. A descendant is hidden when
 any ancestor in its complete parent path is inactive or soft-deleted. Query
@@ -1184,7 +1219,8 @@ Named factories exposed by the package are:
 
 - `CategoryInvalidArgumentException::emptyField()`, `fieldTooLong()`,
   `invalidId()`, `nonPositiveId()`, `invalidDisplayOrder()`, `selfParent()`,
-  `invalidListLimit()`, and `invalidJsonValue()`.
+  `invalidListLimit()`, `invalidJsonValue()`, `jsonValueTooDeep()`, and
+  `jsonNumberOutOfRange()`.
 - `CategoryNotFoundException::withId()` and `withCode()`, and
   `CategoryContentNotFoundException::withId()`.
 - `CategoryCodeAlreadyExistsException::withCode()` and
@@ -1231,7 +1267,7 @@ To run PHPUnit directly against another disposable test database, copy
 `env.testing.example` to the ignored `env.testing`; the PHPUnit bootstrap loads
 those values as defaults and preserves any externally injected values.
 
-## Non-goals and staged work
+## Non-goals
 
 - Catalog, Product, Pricing, Inventory, and Media composition.
 - HTTP/API routes, controllers, middleware, permissions, Twig, and JavaScript.

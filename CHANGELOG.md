@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Paginated consumer reads for root Categories, child Categories, Content, Content
+  Fields, and Image Assignments. The consumer lists return at most 100 records, so
+  later visible records were unreachable. **Breaking** for custom implementations of
+  the four visible read ports published in RC.2, which must add the new methods. The
+  consumer API and service contracts are new since RC.2 and already include them.
+- `CategoryContentFieldFormatEnum::assertStorableValue()` checks a value against its
+  format and the storage limits. `assertValue()` keeps its RC.2 behavior.
+
 ### Changed
 
+- **Breaking:** The constructors of `CreateCategoryContentFieldCommand` and
+  `UpdateCategoryContentFieldCommand` reject JSON beyond the
+  [storage limits](CATEGORY_PACKAGE_REFERENCE.md#json-value-checks). They previously
+  accepted it, and the failure came later from the database. This includes a few
+  unusual number spellings that MySQL could store. Stored values stay readable.
 - **Breaking:** 82 classes published in RC.2 move to new namespaces. The move
   itself does not change short names, methods, the schema, or stored data. Hosts
   must update imports, names stored as strings, and PHP-serialized values. There
@@ -64,6 +79,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Writing a JSON Content Field value that MySQL cannot store now throws
+  `CategoryInvalidArgumentException` before the write instead of a raw
+  `PDOException` from the database. The [limits](CATEGORY_PACKAGE_REFERENCE.md#json-value-checks)
+  cover nesting depth and number range.
 - The Composer author email is `support@maatify.dev`.
 - The public API and service contracts document the failures of every mutation,
   including storage and transaction failures. Host static analysis no longer

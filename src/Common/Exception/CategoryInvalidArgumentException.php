@@ -54,4 +54,20 @@ final class CategoryInvalidArgumentException extends InvalidArgumentMaatifyExcep
     {
         return new self('A Category Content Field with format "json" must contain valid JSON.', 0, $previous);
     }
+
+    public static function jsonValueTooDeep(int $maximum, ?Throwable $previous = null): self
+    {
+        return new self(sprintf(
+            'A Category Content Field with format "json" must not nest more than %d arrays and objects.',
+            $maximum,
+        ), 0, $previous);
+    }
+
+    public static function jsonNumberOutOfRange(int $maximumExponent): self
+    {
+        return new self(sprintf(
+            'A Category Content Field with format "json" must not contain a number outside the double-precision range or with an exponent above %d.',
+            $maximumExponent,
+        ));
+    }
 }

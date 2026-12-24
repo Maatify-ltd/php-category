@@ -80,9 +80,8 @@ scope combinations are supported independently; management criteria distinguish
 an omitted scope filter from an exact NULL/NULL scope, while consumer reads
 require one exact scope and never fallback. `format` is exactly lowercase
 `text`, `html`, or `json` through its case-sensitive `utf8mb4_bin` column
-collation; values use `LONGTEXT`, JSON syntax is enforced for exact lowercase
-`json` fields, and
-Category does not sanitize, render, or interpret Host-defined keys. Field
+collation; values use `LONGTEXT`, and `JSON_VALID` enforces the syntax and MySQL
+limits of exact lowercase `json` fields. Category does not sanitize, render, or interpret Host-defined keys. Field
 ordering is independent per Category and exact scope through the shared
 `maatify/php-persistence` Ordering API. The generated NULL-safe identity remains
 unique across soft deletion.

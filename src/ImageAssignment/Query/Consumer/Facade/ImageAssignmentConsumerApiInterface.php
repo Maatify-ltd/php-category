@@ -7,6 +7,9 @@ namespace Maatify\Category\ImageAssignment\Query\Consumer\Facade;
 use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentCollectionDTO;
+use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
+use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /**
  * Read-only API for the Category Image Assignment records that a consumer can see.
@@ -32,4 +35,19 @@ interface ImageAssignmentConsumerApiInterface
         CategoryImageAssignmentScopeDTO $scope,
         CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
     ): CategoryImageAssignmentCollectionDTO;
+
+    /**
+     * Returns one page of the visible assignments in the exact scope, with their total count.
+     *
+     * Paging: a missing or invalid page selects page 1, and a page after the last one resets
+     * to page 1, so stop when hasNext is false. Page size is 1 to 100 and defaults to 20.
+     * Sort keys: display_order and id; the default is display_order ascending, with id as the tie-breaker.
+     *
+     * @return PageResultDTO<CategoryImageAssignmentDTO>
+     */
+    public function paginateVisibleForCategory(
+        int $categoryId,
+        CategoryImageAssignmentScopeDTO $scope,
+        PageRequest $pageRequest,
+    ): PageResultDTO;
 }

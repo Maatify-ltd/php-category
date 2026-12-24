@@ -52,7 +52,7 @@ APIs for managing a Category tree and its related content.
 - Hierarchy, lifecycle, and deterministic ordering of Category records.
 - Localized or unlocalized name and description, plus Host-defined fields with exact scopes.
 - Host-defined image roles and exact-scope assignments to existing Media Asset IDs.
-- Separate consumer visibility and management reads, with bounded lists and management pagination.
+- Separate consumer visibility and management reads, with bounded lists and pagination.
 
 ## Requirements
 

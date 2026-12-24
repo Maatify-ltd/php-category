@@ -574,6 +574,21 @@ try {
         )->count() === 1,
         'Standalone exact Role-scoped Image Assignment query returned the wrong rows.',
     );
+    $consumerPage = new PageRequest(page: 1, perPage: 1);
+    $rootPage = $category->consumer()->categories()->paginateRootCategories($consumerPage);
+    $contentPage = $category->consumer()->contents()->paginateVisibleForCategory($categoryId, $consumerPage);
+    $imagePage = $category->consumer()->images()->paginateVisibleForCategory($categoryId, $genericScope, $consumerPage);
+    $fieldPage = $category->consumer()->contentFields()->paginateVisibleForCategory(
+        $categoryId,
+        new CategoryContentFieldScopeDTO('en-US', 'web'),
+        $consumerPage,
+    );
+    standalone_consumer_require(
+        [$rootPage->total, $contentPage->total, $imagePage->total, $fieldPage->total] === [1, 2, 2, 1]
+        && !$rootPage->hasNext && $contentPage->hasNext && $imagePage->hasNext && !$fieldPage->hasNext
+        && $category->consumer()->categories()->paginateChildren($categoryId, $consumerPage)->total === 0,
+        'Standalone paged consumer reads returned the wrong totals.',
+    );
     $visibleContentFields = $category->consumer()->contentFields()->listVisibleForCategory(
         $categoryId,
         new CategoryContentFieldScopeDTO('en-US', 'web'),

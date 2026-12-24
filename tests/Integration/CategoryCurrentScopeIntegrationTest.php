@@ -22,6 +22,7 @@ use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 use Maatify\Category\Tests\Integration\Support\CategoryMySqlIntegrationTestCase;
 use Maatify\Category\Tests\Integration\Support\FixedCategoryClock;
+use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -246,6 +247,13 @@ final class CategoryCurrentScopeIntegrationTest extends CategoryMySqlIntegration
             self::assertCount(1, $consumer->contents()->listVisibleForCategory($child));
             self::assertCount(1, $consumer->contentFields()->listVisibleForCategory($child, new CategoryContentFieldScopeDTO()));
             self::assertCount(1, $consumer->images()->listVisibleForCategory($child, new CategoryImageAssignmentScopeDTO()));
+
+            $page = new PageRequest();
+            self::assertSame(1, $consumer->categories()->paginateRootCategories($page)->total);
+            self::assertSame(1, $consumer->categories()->paginateChildren($root, $page)->total);
+            self::assertSame(1, $consumer->contents()->paginateVisibleForCategory($child, $page)->total);
+            self::assertSame(1, $consumer->contentFields()->paginateVisibleForCategory($child, new CategoryContentFieldScopeDTO(), $page)->total);
+            self::assertSame(1, $consumer->images()->paginateVisibleForCategory($child, new CategoryImageAssignmentScopeDTO(), $page)->total);
             self::assertTrue($host->inTransaction());
         } finally {
             $host->rollBack();

@@ -13,7 +13,7 @@ final readonly class UpdateCategoryContentFieldCommand implements \JsonSerializa
     public int $fieldId;
 
     /**
-     * The value must be valid JSON when the format is JSON.
+     * The value must be valid JSON within the storage limits when the format is JSON.
      *
      * @param int|string $fieldId
      */
@@ -23,7 +23,7 @@ final readonly class UpdateCategoryContentFieldCommand implements \JsonSerializa
         public string $value,
     ) {
         $this->fieldId = (new CategoryIdDTO($fieldId, 'fieldId'))->value;
-        $this->format->assertValue($this->value);
+        $this->format->assertStorableValue($this->value);
     }
 
     /** @return array{fieldId: int, format: string, value: string} */
