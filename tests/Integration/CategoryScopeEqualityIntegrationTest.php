@@ -45,7 +45,7 @@ final class CategoryScopeEqualityIntegrationTest extends CategoryMySqlIntegratio
 
         $images->setDefault(new SetCategoryImageAssignmentDefaultCommand($first));
         $images->setDefault(new SetCategoryImageAssignmentDefaultCommand($second));
-        $visible = iterator_to_array($images->listVisibleForCategory($id, $scopeA), false);
+        $visible = iterator_to_array($facade->consumer()->images()->listVisibleForCategory($id, $scopeA), false);
         self::assertSame([$first, $second], array_column($visible, 'id'));
         self::assertSame([false, true], array_column($visible, 'isDefault'));
         self::assertSame([1, 2], array_column($visible, 'displayOrder'));
@@ -79,7 +79,7 @@ final class CategoryScopeEqualityIntegrationTest extends CategoryMySqlIntegratio
         $second = $fields->create(new CreateCategoryContentFieldCommand($id, 'second', $languageB, $platformB, $format, 'Second'));
 
         $scopeA = new CategoryContentFieldScopeDTO($languageA, $platformA);
-        $visible = iterator_to_array($fields->listVisibleForCategory($id, $scopeA), false);
+        $visible = iterator_to_array($facade->consumer()->contentFields()->listVisibleForCategory($id, $scopeA), false);
         self::assertSame([$first, $second], array_column($visible, 'id'));
         self::assertSame([1, 2], array_column($visible, 'displayOrder'));
 
@@ -106,9 +106,9 @@ final class CategoryScopeEqualityIntegrationTest extends CategoryMySqlIntegratio
             $fieldId = $facade->contentFields()->create(
                 new CreateCategoryContentFieldCommand($id, 'label', $language, $platform, $format, 'Label'),
             );
-            $images = iterator_to_array($facade->images()->listVisibleForCategory($id, $imageScope), false);
+            $images = iterator_to_array($facade->consumer()->images()->listVisibleForCategory($id, $imageScope), false);
             $fieldScope = new CategoryContentFieldScopeDTO($language, $platform);
-            $fields = iterator_to_array($facade->contentFields()->listVisibleForCategory($id, $fieldScope), false);
+            $fields = iterator_to_array($facade->consumer()->contentFields()->listVisibleForCategory($id, $fieldScope), false);
             self::assertSame([$imageId], array_column($images, 'id'));
             self::assertSame([true], array_column($images, 'isDefault'));
             self::assertSame([1], array_column($images, 'displayOrder'));
@@ -141,7 +141,7 @@ final class CategoryScopeEqualityIntegrationTest extends CategoryMySqlIntegratio
             ));
             self::fail('An equivalent Image Assignment identity remains reserved.');
         } catch (CategoryImageAssignmentAlreadyExistsException) {
-            self::assertTrue($images->listVisibleForCategory($id, new CategoryImageAssignmentScopeDTO('en', 'web'))->isEmpty());
+            self::assertTrue($facade->consumer()->images()->listVisibleForCategory($id, new CategoryImageAssignmentScopeDTO('en', 'web'))->isEmpty());
         }
 
         $this->expectException(CategoryContentFieldAlreadyExistsException::class);

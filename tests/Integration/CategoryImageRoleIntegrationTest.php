@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\Category\Tests\Integration;
 
+use Maatify\Category\ImageAssignment\Query\Consumer\Facade\ImageAssignmentConsumerApiInterface;
 use Maatify\Category\Factory\CategoryFactory;
 use Maatify\Category\Category\Facade\CategoryApiInterface;
 use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApiInterface;
@@ -111,6 +112,7 @@ final class CategoryImageRoleIntegrationTest extends CategoryMySqlIntegrationTes
         $connection = $this->connection();
         $service = $this->commandService($connection);
         $consumer = $this->imageService($connection);
+        $visibleImages = $this->visibleImages($connection);
         $management = $this->imageService($connection);
         $roles = $this->roleService($connection);
         $categoryId = $service->create(new CreateCategoryCommand('role-assignment-category'));
@@ -148,21 +150,21 @@ final class CategoryImageRoleIntegrationTest extends CategoryMySqlIntegrationTes
 
         self::assertSame(
             [$genericId],
-            $this->assignmentIds($consumer->listVisibleForCategory(
+            $this->assignmentIds($visibleImages->listVisibleForCategory(
                 $categoryId,
                 new CategoryImageAssignmentScopeDTO('ar', 'ios'),
             )),
         );
         self::assertSame(
             [$galleryFirstId, $gallerySecondId],
-            $this->assignmentIds($consumer->listVisibleForCategory(
+            $this->assignmentIds($visibleImages->listVisibleForCategory(
                 $categoryId,
                 new CategoryImageAssignmentScopeDTO('ar', 'ios', $galleryId),
             )),
         );
         self::assertSame(
             [$heroIdAssignment],
-            $this->assignmentIds($consumer->listVisibleForCategory(
+            $this->assignmentIds($visibleImages->listVisibleForCategory(
                 $categoryId,
                 new CategoryImageAssignmentScopeDTO('ar', 'ios', $heroId),
             )),
@@ -229,7 +231,7 @@ final class CategoryImageRoleIntegrationTest extends CategoryMySqlIntegrationTes
         $roles->updateStatus(
             new UpdateCategoryImageRoleStatusCommand($galleryId, CategoryImageRoleStatusEnum::INACTIVE),
         );
-        self::assertTrue($consumer->listVisibleForCategory(
+        self::assertTrue($visibleImages->listVisibleForCategory(
             $categoryId,
             new CategoryImageAssignmentScopeDTO('ar', 'ios', $galleryId),
         )->isEmpty());
@@ -244,18 +246,18 @@ final class CategoryImageRoleIntegrationTest extends CategoryMySqlIntegrationTes
         $roles->updateStatus(
             new UpdateCategoryImageRoleStatusCommand($galleryId, CategoryImageRoleStatusEnum::ACTIVE),
         );
-        self::assertCount(2, $consumer->listVisibleForCategory(
+        self::assertCount(2, $visibleImages->listVisibleForCategory(
             $categoryId,
             new CategoryImageAssignmentScopeDTO('ar', 'ios', $galleryId),
         ));
         $roles->softDelete(new SoftDeleteCategoryImageRoleCommand($galleryId));
-        self::assertTrue($consumer->listVisibleForCategory(
+        self::assertTrue($visibleImages->listVisibleForCategory(
             $categoryId,
             new CategoryImageAssignmentScopeDTO('ar', 'ios', $galleryId),
         )->isEmpty());
 
         $roles->restore(new RestoreCategoryImageRoleCommand($galleryId));
-        self::assertCount(2, $consumer->listVisibleForCategory(
+        self::assertCount(2, $visibleImages->listVisibleForCategory(
             $categoryId,
             new CategoryImageAssignmentScopeDTO('ar', 'ios', $galleryId),
         ));
@@ -365,6 +367,11 @@ final class CategoryImageRoleIntegrationTest extends CategoryMySqlIntegrationTes
     private function imageService(PDO $connection): ImageAssignmentApiInterface
     {
         return $this->application($connection)->images();
+    }
+
+    private function visibleImages(PDO $connection): ImageAssignmentConsumerApiInterface
+    {
+        return $this->application($connection)->consumer()->images();
     }
 
     private function roleService(PDO $connection): ImageRoleApiInterface

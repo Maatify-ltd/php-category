@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Service;
 
 use DateTimeImmutable;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\Query\Consumer\Repository\CategoryContentFieldReadQueryInterface;
+use Maatify\Category\ContentField\Query\Consumer\Service\ContentFieldConsumerService;
+use Maatify\Category\ImageAssignment\Query\Consumer\Service\ImageAssignmentConsumerService;
+use Maatify\Category\Content\Query\Consumer\Service\ContentConsumerService;
+use Maatify\Category\Category\Query\Consumer\Service\CategoryConsumerService;
 use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterface;
 use Maatify\Category\Content\Query\Consumer\Repository\CategoryContentReadQueryInterface;
 use Maatify\Category\ImageAssignment\Query\Consumer\Repository\CategoryImageAssignmentReadQueryInterface;
@@ -19,8 +25,9 @@ use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 use Maatify\Category\Category\Exception\CategoryNotFoundException;
+use PHPUnit\Framework\TestCase;
 
-final class DomainVisibleReadServiceTest extends DomainReadServiceTestCase
+final class DomainVisibleReadServiceTest extends TestCase
 {
     public function testGetByIdReturnsOnlyTheVisibleCategoryFromTheReader(): void
     {
@@ -31,7 +38,7 @@ final class DomainVisibleReadServiceTest extends DomainReadServiceTestCase
             ->with(7)
             ->willReturn($category);
 
-        $result = ($this->categoryService(visible: $reader))->getById(7);
+        $result = (new CategoryConsumerService($reader))->getById(7);
 
         self::assertSame($category, $result);
     }
@@ -43,14 +50,43 @@ final class DomainVisibleReadServiceTest extends DomainReadServiceTestCase
 
         $this->expectException(CategoryNotFoundException::class);
 
-        ($this->categoryService(visible: $reader))->getById(7);
+        (new CategoryConsumerService($reader))->getById(7);
     }
 
     public function testGetByIdRejectsANonPositiveIdentity(): void
     {
         $this->expectException(CategoryInvalidArgumentException::class);
 
-        ($this->categoryService())->getById(0);
+        (new CategoryConsumerService($this->createStub(CategoryReadQueryInterface::class)))->getById(0);
+    }
+
+    public function testListOperationsRejectANonPositiveIdentityBeforeReading(): void
+    {
+        $categories = $this->createMock(CategoryReadQueryInterface::class);
+        $categories->expects(self::never())->method(self::anything());
+        $contents = $this->createMock(CategoryContentReadQueryInterface::class);
+        $contents->expects(self::never())->method(self::anything());
+        $fields = $this->createMock(CategoryContentFieldReadQueryInterface::class);
+        $fields->expects(self::never())->method(self::anything());
+        $images = $this->createMock(CategoryImageAssignmentReadQueryInterface::class);
+        $images->expects(self::never())->method(self::anything());
+
+        $reads = [
+            ['parentId', static fn(): mixed => (new CategoryConsumerService($categories))->listChildren(0)],
+            ['categoryId', static fn(): mixed => (new ContentConsumerService($contents))->listVisibleForCategory(0)],
+            ['categoryId', static fn(): mixed => (new ContentFieldConsumerService($fields))
+                ->listVisibleForCategory(0, new CategoryContentFieldScopeDTO())],
+            ['categoryId', static fn(): mixed => (new ImageAssignmentConsumerService($images))
+                ->listVisibleForCategory(0, new CategoryImageAssignmentScopeDTO())],
+        ];
+        foreach ($reads as [$field, $read]) {
+            try {
+                $read();
+                self::fail('An identity below 1 must be rejected.');
+            } catch (CategoryInvalidArgumentException $exception) {
+                self::assertStringContainsString($field, $exception->getMessage());
+            }
+        }
     }
 
     public function testVisibleListCriteriaRejectsOutOfBoundsMaximums(): void
@@ -77,12 +113,12 @@ final class DomainVisibleReadServiceTest extends DomainReadServiceTestCase
             ->method('listVisibleImageAssignments')
             ->with(1, $scope, $criteria)
             ->willReturn($imageAssignments);
-        $service = $this->categoryService(visible: $categoryReader);
+        $service = new CategoryConsumerService($categoryReader);
 
         self::assertSame($categories, $service->listRootCategories($criteria));
         self::assertSame($categories, $service->listChildren(1, $criteria));
-        self::assertSame($contents, $this->contentService(visible: $contentReader)->listVisibleForCategory(1, $criteria));
-        self::assertSame($imageAssignments, $this->imageAssignmentService(visible: $assignmentReader)->listVisibleForCategory(1, $scope, $criteria));
+        self::assertSame($contents, (new ContentConsumerService($contentReader))->listVisibleForCategory(1, $criteria));
+        self::assertSame($imageAssignments, (new ImageAssignmentConsumerService($assignmentReader))->listVisibleForCategory(1, $scope, $criteria));
     }
 
     private function category(int $id): CategoryDTO

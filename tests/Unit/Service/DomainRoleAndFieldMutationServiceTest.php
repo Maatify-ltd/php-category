@@ -14,7 +14,6 @@ use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDis
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldDTO;
 use Maatify\Category\ContentField\Service\ContentFieldService;
 use Maatify\Category\ContentField\Query\Management\Repository\CategoryContentFieldManagementReadQueryInterface;
-use Maatify\Category\ContentField\Query\Consumer\Repository\CategoryContentFieldReadQueryInterface;
 use Maatify\Category\ImageRole\Query\DTO\CategoryImageRoleDTO;
 use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\RestoreCategoryImageRoleCommand;
@@ -55,7 +54,6 @@ final class DomainRoleAndFieldMutationServiceTest extends TestCase
             $repository,
             $reader = new InMemoryCategoryQueryReader([$this->category(5)], fields: [$field]),
             $reader,
-            $this->createStub(CategoryContentFieldReadQueryInterface::class),
             $this->createStub(CategoryContentFieldManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Maatify\Category\ContentField\Service;
 
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
-use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\RestoreCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\SoftDeleteCategoryContentFieldCommand;
@@ -15,13 +14,11 @@ use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDis
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldCollectionDTO;
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldDTO;
 use Maatify\Category\ContentField\Query\Management\Criteria\CategoryContentFieldListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /**
- * Public application contract for Content Field mutations, visible reads, and
- * management reads.
+ * Public application contract for Content Field mutations and management reads.
  *
  * An integer identity below 1 throws CategoryInvalidArgumentException.
  *
@@ -95,13 +92,6 @@ interface ContentFieldServiceInterface
      * @throws \Throwable When a storage or transaction operation fails.
      */
     public function restore(RestoreCategoryContentFieldCommand $command): void;
-
-    /** Returns visible fields in the exact nullable language and platform scope, ordered by display order and identity. */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryContentFieldScopeDTO $scope,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryContentFieldCollectionDTO;
 
     /**
      * Finds the Content Field by identity under the requested deletion state, independently of consumer visibility.

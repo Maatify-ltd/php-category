@@ -20,11 +20,9 @@ use Maatify\Category\Category\Lifecycle\Exception\CategoryHasNonDeletedChildrenE
 use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
 use Maatify\Category\Category\Query\Management\Repository\CategoryManagementReadQueryInterface;
 use Maatify\Category\Category\Query\Repository\CategoryQueryReaderInterface;
-use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterface;
 use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Transaction\Repository\TransactionRunnerInterface;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
@@ -32,7 +30,6 @@ use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /**
  * Coordinates Category business rules and consumes Host-provided mutation time.
- * Coordinates the public visible Category read contract.
  * Coordinates the public management Category read contract.
  * Owns Category lifecycle, hierarchy, and ordering orchestration only.
  */
@@ -41,7 +38,6 @@ final readonly class CategoryService implements CategoryServiceInterface
     public function __construct(
         private CategoryCommandRepositoryInterface $commandRepository,
         private CategoryQueryReaderInterface $queryReader,
-        private CategoryReadQueryInterface $visibleReader,
         private CategoryManagementReadQueryInterface $managementReader,
         private TransactionRunnerInterface $transaction,
         private ClockInterface $clock,
@@ -141,36 +137,6 @@ final readonly class CategoryService implements CategoryServiceInterface
                 throw CategoryNotFoundException::withId($command->categoryId);
             }
         });
-    }
-
-    /** {@inheritDoc} */
-    public function getById(int $categoryId): CategoryDTO
-    {
-        $id = (new CategoryIdDTO($categoryId, 'categoryId'))->value;
-        $category = $this->visibleReader->findVisibleById($id);
-
-        if ($category === null) {
-            throw CategoryNotFoundException::withId($id);
-        }
-
-        return $category;
-    }
-
-    /** {@inheritDoc} */
-    public function listRootCategories(
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryCollectionDTO {
-        return $this->visibleReader->listVisibleRootCategories($criteria);
-    }
-
-    /** {@inheritDoc} */
-    public function listChildren(
-        int $parentId,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryCollectionDTO {
-        $id = (new CategoryIdDTO($parentId, 'parentId'))->value;
-
-        return $this->visibleReader->listVisibleChildren($id, $criteria);
     }
 
     /** {@inheritDoc} */

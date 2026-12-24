@@ -19,6 +19,15 @@ use Maatify\Category\ContentField\Query\Management\Repository\Pdo\PdoCategoryCon
 use Maatify\Category\ContentField\Query\Repository\Pdo\PdoCategoryContentFieldQueryReader;
 use Maatify\Category\ContentField\Query\Consumer\Repository\Pdo\PdoCategoryContentFieldReadQuery;
 use Maatify\Category\ContentField\Service\ContentFieldService;
+use Maatify\Category\Facade\CategoryConsumerFacade;
+use Maatify\Category\Category\Query\Consumer\Facade\CategoryConsumerApi;
+use Maatify\Category\Category\Query\Consumer\Service\CategoryConsumerService;
+use Maatify\Category\Content\Query\Consumer\Facade\ContentConsumerApi;
+use Maatify\Category\Content\Query\Consumer\Service\ContentConsumerService;
+use Maatify\Category\ContentField\Query\Consumer\Facade\ContentFieldConsumerApi;
+use Maatify\Category\ContentField\Query\Consumer\Service\ContentFieldConsumerService;
+use Maatify\Category\ImageAssignment\Query\Consumer\Facade\ImageAssignmentConsumerApi;
+use Maatify\Category\ImageAssignment\Query\Consumer\Service\ImageAssignmentConsumerService;
 use Maatify\Category\Facade\CategoryFacade;
 use Maatify\Category\Facade\CategoryFacadeInterface;
 use Maatify\Category\ImageAssignment\Facade\ImageAssignmentApi;
@@ -112,7 +121,6 @@ final class CategoryFactory
             new CategoryApi(new CategoryService(
                 new PdoCategoryCommandRepository($pdo, $ordering),
                 $queryReader,
-                $visibleReader,
                 $managementReader,
                 $transaction,
                 $clock,
@@ -121,7 +129,6 @@ final class CategoryFactory
                 new PdoCategoryContentCommandRepository($pdo),
                 $queryReader,
                 $contentQueryReader,
-                $contentVisibleReader,
                 $contentManagementReader,
                 $transaction,
                 $clock,
@@ -130,7 +137,6 @@ final class CategoryFactory
                 new PdoCategoryContentFieldCommandRepository($pdo, $ordering),
                 $queryReader,
                 $contentFieldQueryReader,
-                $contentFieldVisibleReader,
                 $contentFieldManagementReader,
                 $transaction,
                 $clock,
@@ -147,11 +153,16 @@ final class CategoryFactory
                 $queryReader,
                 $imageRoleQueryReader,
                 $imageAssignmentQueryReader,
-                $imageAssignmentVisibleReader,
                 $imageAssignmentManagementReader,
                 $transaction,
                 $clock,
             )),
+            new CategoryConsumerFacade(
+                new CategoryConsumerApi(new CategoryConsumerService($visibleReader)),
+                new ContentConsumerApi(new ContentConsumerService($contentVisibleReader)),
+                new ContentFieldConsumerApi(new ContentFieldConsumerService($contentFieldVisibleReader)),
+                new ImageAssignmentConsumerApi(new ImageAssignmentConsumerService($imageAssignmentVisibleReader)),
+            ),
         );
     }
 

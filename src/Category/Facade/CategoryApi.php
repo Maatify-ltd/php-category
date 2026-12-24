@@ -16,7 +16,6 @@ use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand
 use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
@@ -59,27 +58,6 @@ final readonly class CategoryApi implements CategoryApiInterface
     public function updateDisplayOrder(UpdateCategoryDisplayOrderCommand $command): void
     {
         $this->service->updateDisplayOrder($command);
-    }
-
-    /** {@inheritDoc} */
-    public function getById(int $categoryId): CategoryDTO
-    {
-        return $this->service->getById($categoryId);
-    }
-
-    /** {@inheritDoc} */
-    public function listRootCategories(
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryCollectionDTO {
-        return $this->service->listRootCategories($criteria);
-    }
-
-    /** {@inheritDoc} */
-    public function listChildren(
-        int $parentId,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryCollectionDTO {
-        return $this->service->listChildren($parentId, $criteria);
     }
 
     /** {@inheritDoc} */

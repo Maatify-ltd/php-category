@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Maatify\Category\ContentField\Facade;
 
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
-use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\ContentField\Service\ContentFieldServiceInterface;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Mutation\Command\RestoreCategoryContentFieldCommand;
@@ -16,7 +15,6 @@ use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDis
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldCollectionDTO;
 use Maatify\Category\ContentField\Query\DTO\CategoryContentFieldDTO;
 use Maatify\Category\ContentField\Query\Management\Criteria\CategoryContentFieldListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
@@ -59,15 +57,6 @@ final readonly class ContentFieldApi implements ContentFieldApiInterface
     public function restore(RestoreCategoryContentFieldCommand $command): void
     {
         $this->service->restore($command);
-    }
-
-    /** {@inheritDoc} */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryContentFieldScopeDTO $scope,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryContentFieldCollectionDTO {
-        return $this->service->listVisibleForCategory($categoryId, $scope, $criteria);
     }
 
     /** {@inheritDoc} */

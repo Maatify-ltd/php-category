@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   itself does not change short names, methods, the schema, or stored data. Hosts
   must update imports, names stored as strings, and PHP-serialized values. There
   are no aliases. See the [name map](docs/guides/NAMESPACE_MIGRATION.md).
+- **Breaking:** The six reads that return only visible records move to a read-only
+  facade, `CategoryFacadeInterface::consumer()`, which a Host can inject without the
+  mutations. The methods are removed from the Category, Content, Content Field, and
+  Image Assignment APIs and services. Their parameters, results, and exceptions do
+  not change. Custom implementations of the facade contract and direct construction of
+  the facade or these services must also be updated. See the
+  [migration steps](docs/guides/NAMESPACE_MIGRATION.md#move-the-consumer-reads).
 - Require PHP `^8.4` in place of the security patch floors in RC.2. CI now also
   covers PHP 8.6. Every PHP version that RC.2 admits remains eligible. The Host
   remains responsible for running a patched PHP version.

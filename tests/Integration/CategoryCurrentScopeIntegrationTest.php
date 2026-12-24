@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Integration;
 
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
+use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\ContentField\Ordering\Command\UpdateCategoryContentFieldDisplayOrderCommand;
@@ -220,6 +222,36 @@ final class CategoryCurrentScopeIntegrationTest extends CategoryMySqlIntegration
         $statement = $pdo->prepare('SELECT id FROM maa_category_category_image_assignments WHERE id = ? FOR UPDATE');
         $statement->execute([$id]);
         self::assertSame($id, $statement->fetchColumn());
+    }
+
+    public function testConsumerReadsUseOnlyTheHostConnectionAndItsTransaction(): void
+    {
+        $host = $this->newConnection();
+        $category = CategoryFactory::forHost($host, new FixedCategoryClock(), static function (): PDO {
+            self::fail('A consumer read must not open the scope lookup connection.');
+        });
+        $host->beginTransaction();
+
+        try {
+            $root = $category->categories()->create(new CreateCategoryCommand('uncommitted-root'));
+            $child = $category->categories()->create(new CreateCategoryCommand('uncommitted-child', $root));
+            $category->contents()->create(new CreateCategoryContentCommand($child, 'en-US', 'Child', null));
+            $category->contentFields()->create($this->fieldCommand($child, 'badge'));
+            $category->images()->assign($this->imageCommand($child, 700));
+
+            $consumer = $category->consumer();
+            self::assertSame($child, $consumer->categories()->getById($child)->id);
+            self::assertCount(1, $consumer->categories()->listRootCategories());
+            self::assertCount(1, $consumer->categories()->listChildren($root));
+            self::assertCount(1, $consumer->contents()->listVisibleForCategory($child));
+            self::assertCount(1, $consumer->contentFields()->listVisibleForCategory($child, new CategoryContentFieldScopeDTO()));
+            self::assertCount(1, $consumer->images()->listVisibleForCategory($child, new CategoryImageAssignmentScopeDTO()));
+            self::assertTrue($host->inTransaction());
+        } finally {
+            $host->rollBack();
+        }
+
+        self::assertTrue($category->consumer()->categories()->listRootCategories()->isEmpty());
     }
 
     /** @return array<string, array{bool}> */

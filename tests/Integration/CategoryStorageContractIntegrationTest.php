@@ -84,7 +84,7 @@ final class CategoryStorageContractIntegrationTest extends CategoryMySqlIntegrat
         $child = $this->categoryUnderUnrepresentableParent($category);
 
         foreach ([
-            static fn(): mixed => $category->categories()->getById($child),
+            static fn(): mixed => $category->consumer()->categories()->getById($child),
             static fn(): mixed => $category->categories()->getByIdForManagement($child),
             static fn(): mixed => $category->categories()->getByCode('child'),
         ] as $read) {
@@ -99,7 +99,7 @@ final class CategoryStorageContractIntegrationTest extends CategoryMySqlIntegrat
 
         $this->assertPersistenceFailure(
             'id',
-            static fn(): mixed => $category->categories()->listRootCategories(),
+            static fn(): mixed => $category->consumer()->categories()->listRootCategories(),
         );
     }
 

@@ -6,7 +6,6 @@ namespace Maatify\Category\ImageAssignment\Service;
 
 use Maatify\Category\Common\Enum\CategoryDeletedStateEnum;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;
@@ -15,13 +14,11 @@ use Maatify\Category\ImageAssignment\Ordering\Command\UpdateCategoryImageAssignm
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentCollectionDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
 use Maatify\Category\ImageAssignment\Query\Management\Criteria\CategoryImageAssignmentListCriteriaDTO;
-use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 
 /**
- * Public application contract for Image Assignment mutations, visible reads, and
- * management reads.
+ * Public application contract for Image Assignment mutations and management reads.
  *
  * An integer identity below 1 throws CategoryInvalidArgumentException.
  *
@@ -99,18 +96,6 @@ interface ImageAssignmentServiceInterface
      * @throws \Throwable When a storage or transaction operation fails.
      */
     public function restore(RestoreCategoryImageAssignmentCommand $command): void;
-
-    /**
-     * Returns visible assignments in the exact language, platform, and Role scope, ordered
-     * by display order and identity. A null dimension, including the Role, matches only
-     * assignments without that value. Assignments of an inactive or deleted Role are not
-     * visible.
-     */
-    public function listVisibleForCategory(
-        int $categoryId,
-        CategoryImageAssignmentScopeDTO $scope,
-        CategoryVisibleListCriteriaDTO $criteria = new CategoryVisibleListCriteriaDTO(),
-    ): CategoryImageAssignmentCollectionDTO;
 
     /**
      * Finds the Image Assignment by identity under the requested deletion state, independently of consumer visibility.

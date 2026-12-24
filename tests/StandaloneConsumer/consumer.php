@@ -443,7 +443,7 @@ try {
     );
     $category->images()->remove(new SoftDeleteCategoryImageAssignmentCommand($imageAssignmentId));
     standalone_consumer_require(
-        $category->images()->listVisibleForCategory($categoryId, $genericScope)->count() === 1,
+        $category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)->count() === 1,
         'Standalone remove did not hide the removed Image Assignment from exact consumer reads.',
     );
     $removedImageAssignment = $category->images()->getByIdForManagement(
@@ -470,7 +470,7 @@ try {
     );
     $category->images()->restore(new RestoreCategoryImageAssignmentCommand($imageAssignmentId));
     standalone_consumer_require(
-        $category->images()->listVisibleForCategory($categoryId, $genericScope)->count() === 2
+        $category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)->count() === 2
         && !$category->images()->getByIdForManagement($imageAssignmentId)->isDefault,
         'Standalone restore did not expose the assignment as non-default.',
     );
@@ -520,7 +520,7 @@ try {
         new SetCategoryImageAssignmentDefaultCommand($imageAssignmentId),
     );
 
-    $categoryDto = $category->categories()->getById($categoryId);
+    $categoryDto = $category->consumer()->categories()->getById($categoryId);
     standalone_consumer_require($categoryDto->id === $categoryId, 'Standalone query returned the wrong Category.');
     standalone_consumer_require($categoryDto->code === 'standalone-consumer-category', 'Standalone Category code mismatch.');
     standalone_consumer_require(
@@ -538,43 +538,43 @@ try {
         'Standalone persistence did not preserve the Host timestamp value.',
     );
     standalone_consumer_require(
-        $category->categories()->listRootCategories(new CategoryVisibleListCriteriaDTO(maxResults: 10))->count() === 1,
+        $category->consumer()->categories()->listRootCategories(new CategoryVisibleListCriteriaDTO(maxResults: 10))->count() === 1,
         'Standalone visible root query did not return the stored Category.',
     );
     standalone_consumer_require(
-        $category->categories()->listChildren($categoryId, new CategoryVisibleListCriteriaDTO(maxResults: 10))->count() === 0,
+        $category->consumer()->categories()->listChildren($categoryId, new CategoryVisibleListCriteriaDTO(maxResults: 10))->count() === 0,
         'Standalone visible child query returned an unexpected Category.',
     );
     standalone_consumer_require(
-        $category->contents()->listVisibleForCategory($categoryId, new CategoryVisibleListCriteriaDTO(maxResults: 10))->count() === 2,
+        $category->consumer()->contents()->listVisibleForCategory($categoryId, new CategoryVisibleListCriteriaDTO(maxResults: 10))->count() === 2,
         'Standalone query did not return both unlocalized and localized Content.',
     );
     standalone_consumer_require(
-        $category->images()->listVisibleForCategory($categoryId, $genericScope)->count() === 2,
+        $category->consumer()->images()->listVisibleForCategory($categoryId, $genericScope)->count() === 2,
         'Standalone exact unlocalized Image Assignment query returned the wrong rows.',
     );
     standalone_consumer_require(
-        $category->images()->listVisibleForCategory(
+        $category->consumer()->images()->listVisibleForCategory(
             $categoryId,
             $localizedScope,
         )->count() === 1,
         'Standalone exact localized/platform Image Assignment query returned the wrong rows.',
     );
     standalone_consumer_require(
-        $category->images()->listVisibleForCategory(
+        $category->consumer()->images()->listVisibleForCategory(
             $categoryId,
             new CategoryImageAssignmentScopeDTO('en-US'),
         )->isEmpty(),
         'Standalone exact scope read must not fall back across a missing platform.',
     );
     standalone_consumer_require(
-        $category->images()->listVisibleForCategory(
+        $category->consumer()->images()->listVisibleForCategory(
             $categoryId,
             $roleScope,
         )->count() === 1,
         'Standalone exact Role-scoped Image Assignment query returned the wrong rows.',
     );
-    $visibleContentFields = $category->contentFields()->listVisibleForCategory(
+    $visibleContentFields = $category->consumer()->contentFields()->listVisibleForCategory(
         $categoryId,
         new CategoryContentFieldScopeDTO('en-US', 'web'),
         new CategoryVisibleListCriteriaDTO(maxResults: 10),

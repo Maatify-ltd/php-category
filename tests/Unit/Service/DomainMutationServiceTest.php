@@ -40,14 +40,10 @@ use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 use Maatify\Category\Category\Service\CategoryService;
 use Maatify\Category\Content\Service\ContentService;
 use Maatify\Category\Content\Query\Management\Repository\CategoryContentManagementReadQueryInterface;
-use Maatify\Category\Content\Query\Consumer\Repository\CategoryContentReadQueryInterface;
 use Maatify\Category\ContentField\Service\ContentFieldService;
 use Maatify\Category\ContentField\Query\Management\Repository\CategoryContentFieldManagementReadQueryInterface;
-use Maatify\Category\ContentField\Query\Consumer\Repository\CategoryContentFieldReadQueryInterface;
 use Maatify\Category\ImageAssignment\Service\ImageAssignmentService;
 use Maatify\Category\ImageAssignment\Query\Management\Repository\CategoryImageAssignmentManagementReadQueryInterface;
-use Maatify\Category\ImageAssignment\Query\Consumer\Repository\CategoryImageAssignmentReadQueryInterface;
-use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterface;
 use Maatify\Category\Category\Query\Management\Repository\CategoryManagementReadQueryInterface;
 use Maatify\Category\Tests\Unit\Service\Support\InMemoryCategoryQueryReader;
 use Maatify\Category\Tests\Unit\Service\Support\InMemoryCategoryCommandRepository;
@@ -285,7 +281,6 @@ final class DomainMutationServiceTest extends TestCase
             $queryReader,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryImageAssignmentReadQueryInterface::class),
             $this->createStub(CategoryImageAssignmentManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),
@@ -294,7 +289,6 @@ final class DomainMutationServiceTest extends TestCase
             $fieldRepository,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryContentFieldReadQueryInterface::class),
             $this->createStub(CategoryContentFieldManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),
@@ -336,7 +330,6 @@ final class DomainMutationServiceTest extends TestCase
             $contentRepository,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryContentReadQueryInterface::class),
             $this->createStub(CategoryContentManagementReadQueryInterface::class),
             new InMemoryCategoryTransaction(),
             new FixedClock(),
@@ -371,7 +364,6 @@ final class DomainMutationServiceTest extends TestCase
             $contentRepository,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryContentReadQueryInterface::class),
             $this->createStub(CategoryContentManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),
@@ -416,7 +408,6 @@ final class DomainMutationServiceTest extends TestCase
             $fieldRepository,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryContentFieldReadQueryInterface::class),
             $this->createStub(CategoryContentFieldManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),
@@ -451,7 +442,6 @@ final class DomainMutationServiceTest extends TestCase
             $contentRepository,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryContentReadQueryInterface::class),
             $this->createStub(CategoryContentManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),
@@ -499,7 +489,6 @@ final class DomainMutationServiceTest extends TestCase
             $queryReader,
             $queryReader,
             $queryReader,
-            $this->createStub(CategoryImageAssignmentReadQueryInterface::class),
             $this->createStub(CategoryImageAssignmentManagementReadQueryInterface::class),
             $transaction,
             new FixedClock(),
@@ -547,7 +536,6 @@ final class DomainMutationServiceTest extends TestCase
         return new CategoryService(
             $commandRepository,
             $queryReader,
-            $this->createStub(CategoryReadQueryInterface::class),
             $this->createStub(CategoryManagementReadQueryInterface::class),
             $transaction ?? new InMemoryCategoryTransaction(),
             new FixedClock(),
