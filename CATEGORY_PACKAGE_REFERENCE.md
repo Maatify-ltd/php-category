@@ -100,7 +100,8 @@ of each key.
 Each field declares an exact lowercase `text`, `html`, or `json` format and
 stores its value as `LONGTEXT`. The database format column uses the
 case-sensitive `utf8mb4_bin` collation, and the package validates JSON syntax
-when the declared format is `json`; HTML sanitization/rendering and JSON schema
+and the [JSON storage limits](#json-value-checks) when the declared format is
+`json`; HTML sanitization/rendering and JSON schema
 validation remain Host responsibilities. Display order is independent for each
 Category and exact scope, with deterministic `display_order, id` reads and
 explicit reorder commands.
@@ -485,8 +486,27 @@ CategoryImageAssignmentRoleFilterModeEnum: OMITTED = 'omitted',
                                            CONCRETE = 'concrete'
 ```
 
-`CategoryContentFieldFormatEnum::assertValue(string $value): void` rejects a value
-that is not valid JSON when the format is `JSON`.
+#### JSON value checks
+
+`CategoryContentFieldFormatEnum` has two public checks. Both throw
+`CategoryInvalidArgumentException` and accept every `TEXT` and `HTML` value.
+
+- `assertValue(string $value): void` checks JSON syntax. `CategoryContentFieldDTO`
+  uses it, so a stored value stays readable even when a new write would reject it.
+- `assertStorableValue(string $value): void` adds the storage limits. The create and
+  full update Commands apply it in their constructors. `updateValue()` applies it
+  with the stored format, before the write.
+
+The storage limits reject JSON that a supported MySQL version cannot store:
+
+- at most 100 nested arrays and objects;
+- every number, and its integer part alone, fits the double-precision range;
+- every exponent is at most 308, including for a zero such as `0e309`.
+
+The limits apply to every number in the source text, including the earlier values of
+a repeated object key. Digits inside strings are not numbers. Repeated keys are
+allowed, and the value is stored unchanged. A few unusual spellings that some MySQL
+versions accept, such as `0.001e311`, are also rejected.
 
 #### Public contracts and method signatures
 
@@ -946,8 +966,8 @@ ancestor path to be active and non-deleted.
   NULL-safe database identity values.
 - Content Field keys support all four exact nullable language/platform scopes;
   the same key may exist in different scopes without fallback between them.
-- Content Field formats are exact lowercase `text`, `html`, and `json`; declared JSON values
-  must be syntactically valid, while Host HTML/semantic validation is outside
+- Content Field formats are exact lowercase `text`, `html`, and `json`; written JSON values
+  must have valid syntax and fit the [storage limits](#json-value-checks), while Host HTML/semantic validation is outside
   the package.
 - Content Field full-form updates change `format` and `value` atomically. The
   typed `updateValue()` operation preserves the current format and uses that

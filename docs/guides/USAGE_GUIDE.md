@@ -335,8 +335,10 @@ Supported formats are `TEXT`, `HTML`, and `JSON`:
 - `TEXT` is stored as text.
 - `HTML` is stored as text; the Host owns sanitization and rendering.
 - `JSON` must be syntactically valid JSON that MySQL can store: at most 100
-  nested arrays and objects, and numbers within the double-precision range. The
-  package does not apply a JSON schema, semantic validation, or rendering.
+  nested arrays and objects, and numbers within the double-precision range whose
+  exponent is at most 308. The [Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md#json-value-checks)
+  defines the checks. The package does not apply a JSON schema, semantic
+  validation, or rendering.
 
 The Host owns the meaning of `fieldKey`, the supported language/platform values,
 and any presentation policy.

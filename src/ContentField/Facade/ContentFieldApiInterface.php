@@ -59,7 +59,7 @@ interface ContentFieldApiInterface
      * Updates a non-deleted field value with validation against the stored format.
      *
      * @throws \Maatify\Category\ContentField\Exception\CategoryContentFieldNotFoundException When the field is missing or deleted.
-     * @throws \Maatify\Category\Common\Exception\CategoryInvalidArgumentException When the stored format is JSON and the value is not valid JSON.
+     * @throws \Maatify\Category\Common\Exception\CategoryInvalidArgumentException When the stored format is JSON and the value is not valid JSON or exceeds a storage limit.
      * @throws \Throwable When a storage or transaction operation fails.
      */
     public function updateValue(UpdateCategoryContentFieldValueCommand $command): void;

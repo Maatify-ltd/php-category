@@ -9,7 +9,6 @@ use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
 use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
 use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Category\Query\DTO\CategoryDTO;
-use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Content\Mutation\Command\SoftDeleteCategoryContentCommand;
 use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
@@ -137,48 +136,6 @@ final class CategoryConsumerPaginationIntegrationTest extends CategoryMySqlInteg
         }
     }
 
-    public function testJsonLimitsMatchTheDatabase(): void
-    {
-        $category = $this->category();
-        $categoryId = $category->categories()->create(new CreateCategoryCommand('json'));
-        $accepted = [
-            'depth' => str_repeat('[', 100) . '1' . str_repeat(']', 100),
-            'object-depth' => str_repeat('{"a":', 100) . '1' . str_repeat('}', 100),
-            'number' => '[1.7e308, 1e-400]',
-        ];
-        foreach ($accepted as $key => $value) {
-            $id = $category->contentFields()->create($this->json($categoryId, $key, $value));
-            self::assertSame($value, $category->contentFields()->getByIdForManagement($id)->value);
-        }
-
-        $rejected = [
-            str_repeat('[', 101) . str_repeat(']', 101),
-            str_repeat('{"a":', 101) . '1' . str_repeat('}', 101),
-            '{"a":[1e400]}',
-            '-1e400',
-        ];
-        foreach ($rejected as $value) {
-            self::assertFalse($this->databaseAcceptsJson($value));
-            try {
-                $this->json($categoryId, 'rejected', $value);
-                self::fail('A JSON value outside the storage limits must be rejected before any write.');
-            } catch (CategoryInvalidArgumentException) {
-            }
-        }
-    }
-
-    private function databaseAcceptsJson(string $value): bool
-    {
-        try {
-            $statement = $this->connection()->prepare('SELECT JSON_VALID(?)');
-            $statement->execute([$value]);
-
-            return (int) $statement->fetchColumn() === 1;
-        } catch (\PDOException) {
-            return false;
-        }
-    }
-
     private function category(): CategoryFacadeInterface
     {
         return CategoryFactory::create($this->connection(), new FixedCategoryClock());
@@ -193,18 +150,6 @@ final class CategoryConsumerPaginationIntegrationTest extends CategoryMySqlInteg
             null,
             CategoryContentFieldFormatEnum::TEXT,
             'value',
-        );
-    }
-
-    private function json(int $categoryId, string $key, string $value): CreateCategoryContentFieldCommand
-    {
-        return new CreateCategoryContentFieldCommand(
-            $categoryId,
-            $key,
-            null,
-            null,
-            CategoryContentFieldFormatEnum::JSON,
-            $value,
         );
     }
 

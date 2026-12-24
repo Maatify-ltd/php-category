@@ -19,7 +19,7 @@ final readonly class CreateCategoryContentFieldCommand implements \JsonSerializa
     public ?string $platform;
 
     /**
-     * Requires a nonblank bounded field key and a value matching the format in the exact nullable scope.
+     * Requires a nonblank bounded field key and a value that the format can store in the exact nullable scope.
      *
      * @param int|string $categoryId
      */
@@ -44,7 +44,7 @@ final readonly class CreateCategoryContentFieldCommand implements \JsonSerializa
         $this->scope = new CategoryContentFieldScopeDTO($languageCode, $platform);
         $this->languageCode = $this->scope->languageCode;
         $this->platform = $this->scope->platform;
-        $this->format->assertValue($this->value);
+        $this->format->assertStorableValue($this->value);
     }
 
     /** @return array{categoryId: int, fieldKey: string, languageCode: ?string, platform: ?string, format: string, value: string} */

@@ -63,8 +63,11 @@ final class CategoryInvalidArgumentException extends InvalidArgumentMaatifyExcep
         ), 0, $previous);
     }
 
-    public static function jsonNumberOutOfRange(): self
+    public static function jsonNumberOutOfRange(int $maximumExponent): self
     {
-        return new self('A Category Content Field with format "json" must not contain a number outside the double-precision range.');
+        return new self(sprintf(
+            'A Category Content Field with format "json" must not contain a number outside the double-precision range or with an exponent above %d.',
+            $maximumExponent,
+        ));
     }
 }

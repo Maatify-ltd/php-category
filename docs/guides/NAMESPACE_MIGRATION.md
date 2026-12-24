@@ -62,6 +62,15 @@ A Host that implements the contracts or constructs the classes itself, without
 The [Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md#public-contracts-and-method-signatures)
 lists every signature.
 
+## Check JSON Content Field values
+
+The create and full update Commands now reject JSON beyond the
+[storage limits](../../CATEGORY_PACKAGE_REFERENCE.md#json-value-checks) when they are
+constructed. `updateValue()` rejects it before the write. A Host that builds Commands
+from external input must handle `CategoryInvalidArgumentException` there instead of
+expecting a later `PDOException`. Stored values stay readable, and no data change is
+needed.
+
 ## Renamed classes
 
 | RC.2 name | New name |
