@@ -108,7 +108,13 @@ final class HistoricalReleaseGuardTest extends TestCase
 
         $guard = str_replace(self::QUALIFIED_SHA, $sha, self::documentedCommand());
 
-        return $this->bash("cd repository\n{ " . $change . "; } > /dev/null || exit 99\n" . $guard);
+        [$status, $output] = $this->bash(
+            "cd repository && { " . $change . "; } > /dev/null && echo FIXTURE_READY || exit 99\n" . $guard,
+        );
+        // Without this marker, a fixture that failed to build would look like a rejected checkout.
+        self::assertStringStartsWith('FIXTURE_READY', $output, 'The fixture failed before the guard ran: ' . $change);
+
+        return [$status, trim(substr($output, strlen('FIXTURE_READY')))];
     }
 
     private static function documentedCommand(): string
