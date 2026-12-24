@@ -6,7 +6,8 @@
 |---|---|
 | Decision ID | DEC-007 |
 | Title | Consume the Persistence Stable Major 1 line |
-| Status | ACTIVE |
+| Status | SUPERSEDED |
+| Superseded By | [DEC-011](DEC-011-persistence-1-1-floor.md) |
 | Scope / Concern | Shared Ordering, Pagination, and Transactions |
 | Decision Authority / Deciders | Project Owner, authorizing the move to Persistence Stable before the standards upgrade |
 | Canonical Contract / Current Owner | [Category Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md) |

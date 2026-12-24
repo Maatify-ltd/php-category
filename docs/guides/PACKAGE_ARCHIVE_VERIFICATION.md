@@ -41,11 +41,10 @@ Composer metadata and resolves Persistence from its published distribution. The 
 checks, and review of the release presentation and Composer requirements.
 [RC.2 qualification evidence in PR #71](https://github.com/Maatify-ltd/php-category/pull/71#issuecomment-6901230691).
 
-The current CI matrix verifies Stable PHP 8.4 and 8.5. Before qualifying a
-release that admits a later PHP 8 minor that has reached Stable, verify the
-actual Stable patch against [official PHP release and security evidence](https://www.php.net/releases/),
-run the applicable compatibility matrix, and record the PHP version, official
-evidence, and test results on the candidate SHA. Simulated Composer probes cover
+The current CI matrix verifies Stable PHP 8.4, 8.5, and 8.6. Before qualifying a
+release that admits a later PHP 8 minor that has reached Stable, add that minor
+to the compatibility matrix and record the actual PHP version and test results
+on the candidate SHA. Simulated Composer probes cover
 the eligibility range. A PHP prerelease can provide exploratory results.
 
 ## Published artifact verification

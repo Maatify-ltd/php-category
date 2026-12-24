@@ -17,6 +17,8 @@ $finder = Finder::create()
 
 return (new Config())
     ->setRiskyAllowed(false)
+    // CI also runs on PHP minors newer than the fixer declares. The code stays PHP 8.4 syntax.
+    ->setUnsupportedPhpVersionAllowed(true)
     ->setRules([
         '@PER-CS3x0' => true,
         // The 3.1 verifier checks intent and final-case termination.

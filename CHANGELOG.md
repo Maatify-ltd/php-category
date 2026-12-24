@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Require `maatify/php-persistence:^1.0` in place of the exact `1.0.0-rc.1`
+- Require PHP `^8.4` in place of the security patch floors in RC.2. CI now also
+  covers PHP 8.6. The Host remains responsible for running a patched PHP version.
+- Require `maatify/php-persistence:^1.1` in place of the exact `1.0.0-rc.1`
   trial. Hosts no longer need an RC stability allowance for Persistence.
   Published RC.2 keeps the dependency recorded at its tag.
 - Reordering and position allocation follow the Persistence Stable contract.

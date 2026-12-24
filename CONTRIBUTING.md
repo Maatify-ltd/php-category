@@ -27,11 +27,13 @@ with Compose v2 available. Run
 these checks from the repository root:
 
 ```bash
-php scripts/ci/check-php-patch-floor.php 8.4 # use 8.5 when running that minor
+php scripts/ci/check-php-interpreter.php 8.4 # use 8.5 or 8.6 when running that minor
 bash scripts/ci/check-composer-php-boundaries.sh
 composer validate --strict
+# For the latest-dependency CI jobs, in a disposable clone only, first run:
+#   composer config --unset platform.php
 composer update --no-interaction --prefer-dist --no-progress --prefer-stable
-# For the lowest-dependency CI job, add --prefer-lowest to this update.
+# For the lowest-dependency CI job, keep the platform and add --prefer-lowest.
 bash scripts/ci/check-package-php-syntax.sh
 composer dump-autoload --optimize --strict-psr
 composer check-platform-reqs
@@ -44,14 +46,15 @@ vendor/bin/phpstan analyse examples --level=max --memory-limit=256M
 bash scripts/ci/with-category-mysql.sh --install-schema php examples/category-workflow.php
 CATEGORY_MYSQL_VERSION=8.0.16 CATEGORY_MIGRATION_EXPECTED_MYSQL_VERSION=8.0.16 \
     bash scripts/ci/with-category-mysql.sh bash scripts/ci/check-scope-equality-migration.sh
-bash scripts/ci/with-category-mysql.sh composer test:integration
-bash scripts/ci/with-category-mysql.sh composer test
+composer test:integration
+composer test
 ```
 
-The patch-floor check logs the actual interpreter and verifies Stable PHP 8.4
-or 8.5 against its approved floor. The boundary probe reads `require.php` and
-uses Composer to check both patch floors, simulated forward PHP 8.6 and 8.7
-eligibility, and rejection outside the range. See
+The interpreter check logs the actual PHP version and verifies that it is a
+Stable release of the expected minor. The boundary probe reads `require.php` and
+uses Composer to check the 8.4.0 minimum, each later PHP 8 minor through 8.7, and
+rejection outside the range. Unsetting `platform.php` lets Composer resolve the
+newest dependencies for the running PHP version instead of PHP 8.4.0. See
 [release qualification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md#prepared-rc2-verification)
 for the checks required when a forward-eligible PHP minor reaches Stable.
 
@@ -66,7 +69,8 @@ label through its colon, and `comment` for the exact comment text without its
 delimiters. Normalize a multiline comment to a single line. An entry applies only
 at that location and cannot replace termination of the final case.
 
-The MySQL wrapper uses the checkout’s `tests/compose.integration.yaml`.
+`composer test:integration` and `composer test` need Docker. Both run through the
+MySQL wrapper; `composer test:unit` does not. The MySQL wrapper uses the checkout’s `tests/compose.integration.yaml`.
 It waits for a real MySQL query to succeed, discovers the disposable loopback
 port, and disposes of the database and its volumes after each run. The pinned
 default is MySQL 8.0.16. Use `CATEGORY_MYSQL_VERSION` and

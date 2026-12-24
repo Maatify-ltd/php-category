@@ -5,73 +5,15 @@ set -euo pipefail
 candidate="$1"
 target="$2"
 work="$3"
-persistence_constraint='^1.0'
-consumer_category_constraint=''
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 fail() {
     printf 'Prepared release verification failed: %s\n' "$*" >&2
     exit 1
 }
 
-verify_presentation() {
-    local artifact="$1"
-    local changelog="$artifact/CHANGELOG.md"
-    local readme="$artifact/README.md"
-    local version_badge
-    local install_commands
-    local headings
-    local escaped_target="${target//-/--}"
-
-    headings="$(awk '/^## \[/{print; if (++headings == 2) exit}' "$changelog")"
-    if [[ "$headings" != "## [$target]" && "$headings" != "## [$target]"$'\n'*
-        && "$headings" != "## [Unreleased]"$'\n'"## [$target]"
-    ]]; then
-        fail 'CHANGELOG must start with the undated candidate, optionally after [Unreleased].'
-    fi
-    if grep -Fq "[$target]:" "$changelog"; then
-        fail 'CHANGELOG links to the unpublished exact candidate.'
-    fi
-    [[ "$(grep -Fxc "## [$target]" "$changelog")" == 1 ]] \
-        || fail 'CHANGELOG repeats or omits the exact undated candidate.'
-    version_badge="$(grep -F '[![Version](' "$readme")" || fail 'README missing the Version badge.'
-    [[ "$version_badge" != *$'\n'*
-        && "$version_badge" == '[![Version](https://img.shields.io/badge/Version-v'"$escaped_target"-*')](CHANGELOG.md'*
-    ]] || fail 'README Version badge must show the exact candidate and link to the local changelog.'
-    if grep -Fq '[![Install](' "$readme"; then
-        fail 'README shows an Install badge for an unpublished candidate.'
-    fi
-    # Join continued lines and drop shell quotes, then compare whole commands.
-    # The clean probe runs this exact command, so extra arguments must fail.
-    install_commands="$(awk '
-        { line = line $0 }
-        sub(/\\$/, " ", line) { next }
-        { print line; line = "" }
-        END { if (line != "") print line }
-    ' "$readme" | tr -d '\047\042' | tr -s '[:blank:]' ' ' | sed 's/^ //; s/ $//' \
-        | grep -E '(^|[^[:alnum:]_])composer( -[^ ]+)* require( |$)' || true)"
-    case "$install_commands" in
-        "composer require maatify/php-category:$target@RC")
-            consumer_category_constraint="$target@RC" ;;
-        "composer require maatify/php-category:$target")
-            consumer_category_constraint="$target" ;;
-        *)
-            fail 'README must show exactly one Composer install command, limited to the exact Category candidate.' ;;
-    esac
-    grep -F "| \`v$target\` |" "$artifact/SECURITY.md" | grep -F 'Prepared Release Candidate' >/dev/null \
-        || fail 'SECURITY does not list the exact candidate as prepared.'
-    grep -Fq '| Stable release lines | None |' "$artifact/SECURITY.md" \
-        || fail 'SECURITY must preserve the absence of a Stable support line.'
-    jq -e --arg persistence "$persistence_constraint" '
-        .name == "maatify/php-category" and .type == "library" and .license == "proprietary"
-        and (has("version") | not)
-        and (.require | (has("maatify/persistence") | not)
-            and .["maatify/php-persistence"] == $persistence)
-    ' "$artifact/composer.json" >/dev/null \
-        || fail 'Composer manifest must identify the proprietary VCS-versioned library and its Persistence Stable range.'
-}
-
 for format in git composer; do
-    verify_presentation "$work/$format"
+    consumer_category_constraint="$(bash "$script_dir/check-release-presentation.sh" "$work/$format" "$target")"
     printf '%s archive presentation passed for %s.\n' "$format" "$target"
 done
 

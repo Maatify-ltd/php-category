@@ -935,7 +935,7 @@ as values, but does not own timezone policy; the Host provides the Clock and its
 timezone.
 
 Display-order creation and mutations consume the published
-`maatify/php-persistence:^1.0` Ordering API, including nullable root
+`maatify/php-persistence:^1.1` Ordering API, including nullable root
 scopes and atomic `updated_at` mutation. Creation retains the existing scope
 lock and delegates allocation to the shared current-read allocator inside the
 application transaction. A direct adapter invocation outside a transaction can
@@ -997,16 +997,18 @@ appropriate `CategoryPersistenceException` hierarchy.
 
 The package is `maatify/php-category`, type `library`, under the
 `Maatify\Category\` PSR-4 namespace. Its direct runtime requirements are PHP
-`>=8.4.27 <8.5 || >=8.5.12 <9.0`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
-`ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:^1.0`,
+`^8.4`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
+`ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:^1.1`,
 and `maatify/shared-common:^1.0`. These requirements describe the unreleased
-`main` branch. The published `v1.0.0-rc.2` artifact differs only in its exact
-`maatify/php-persistence:1.0.0-rc.1` requirement.
+`main` branch. The published `v1.0.0-rc.2` artifact requires PHP
+`>=8.4.27 <8.5 || >=8.5.12 <9.0` and exactly
+`maatify/php-persistence:1.0.0-rc.1`.
 The [previously published Category RC.1](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.1)
 retains the PHP constraint and Persistence dependency recorded at its tag.
-The compatibility matrix covers Stable PHP 8.4 and 8.5. Later PHP 8 minors
-are forward-eligible in Composer and require Stable qualification before
-support is claimed. Development tools are declared separately in `require-dev`. The reusable
+The compatibility matrix covers Stable PHP 8.4, 8.5, and 8.6. Later PHP 8 minors
+are forward-eligible in Composer and must pass that matrix before support is
+claimed. The PHP range states technical compatibility; the Host chooses and
+patches its runtime. Development tools are declared separately in `require-dev`. The reusable
 library does not commit `composer.lock`.
 
 The package's storage contract is MySQL `8.0.16+` with InnoDB, `utf8mb4`, and
@@ -1079,11 +1081,12 @@ The package must pass, where applicable:
   the `CategoryFacade`, and all five Domain APIs
 - Public `src/` inventory reconciliation and stale API/alias sweep
 
-The integration suite is configured with `CATEGORY_TEST_DSN`,
-`CATEGORY_TEST_DB_USER`, and `CATEGORY_TEST_DB_PASSWORD`. For local runs,
-copy `env.testing.example` to the ignored `env.testing`; the PHPUnit bootstrap
-loads those values as defaults and preserves any externally injected values,
-including CI's isolated MySQL configuration.
+`composer test:integration` and `composer test` start a disposable MySQL through
+the repository orchestration and remove it afterwards. The orchestration sets
+`CATEGORY_TEST_DSN`, `CATEGORY_TEST_DB_USER`, and `CATEGORY_TEST_DB_PASSWORD`.
+To run PHPUnit directly against another disposable test database, copy
+`env.testing.example` to the ignored `env.testing`; the PHPUnit bootstrap loads
+those values as defaults and preserves any externally injected values.
 
 ## Non-goals and staged work
 

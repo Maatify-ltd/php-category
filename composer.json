@@ -63,9 +63,9 @@
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
     "maatify/exceptions": "^1.0",
-    "maatify/php-persistence": "^1.0",
+    "maatify/php-persistence": "^1.1",
     "maatify/shared-common": "^1.0",
-    "php": ">=8.4.27 <8.5 || >=8.5.12 <9.0"
+    "php": "^8.4"
   },
   "require-dev": {
     "php-cs-fixer/shim": "^3.95",
@@ -79,15 +79,21 @@
       "@php scripts/ci/check-per-cs-31-delta.php .php-cs-fixer.dist.php src tests scripts/ci examples"
     ],
     "format": "php-cs-fixer fix --config=.php-cs-fixer.dist.php",
-    "test": "phpunit",
+    "test": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash scripts/ci/with-category-mysql.sh phpunit"
+    ],
     "test:unit": "phpunit --testsuite unit",
-    "test:integration": "phpunit --testsuite integration"
+    "test:integration": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash scripts/ci/with-category-mysql.sh phpunit --testsuite integration"
+    ]
   },
   "config": {
     "optimize-autoloader": true,
     "sort-packages": true,
     "platform": {
-      "php": "8.4.27"
+      "php": "8.4.0"
     }
   },
   "minimum-stability": "stable",
