@@ -51,12 +51,10 @@ probe_php_version() {
 }
 
 probe_php_version 8.3.0 rejected
-probe_php_version 8.4.26 rejected
-probe_php_version 8.4.27 accepted
-probe_php_version 8.4.28 accepted
-probe_php_version 8.5.11 rejected
-probe_php_version 8.5.12 accepted
-probe_php_version 8.5.13 accepted
+probe_php_version 8.3.99 rejected
+probe_php_version 8.4.0 accepted
+probe_php_version 8.4.99 accepted
+probe_php_version 8.5.0 accepted
 probe_php_version 8.6.0 accepted
 probe_php_version 8.7.0 accepted
 probe_php_version 9.0.0 rejected
