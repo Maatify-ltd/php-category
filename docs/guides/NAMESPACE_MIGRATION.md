@@ -1,9 +1,13 @@
 # Migrating class names from RC.2
 
 The next release moves classes to namespaces that follow the package's
-[source topology](../../CATEGORY_PACKAGE_REFERENCE.md#source-topology). Short
-class names, methods, the database schema, and stored data do not change. There
-are no aliases for the old names.
+[source topology](../../CATEGORY_PACKAGE_REFERENCE.md#source-topology). The move
+itself does not change short class names, methods, the database schema, or stored
+data. There are no aliases for the old names.
+
+This guide covers only the move. The same release has other breaking changes, listed
+in the [changelog](../../CHANGELOG.md), and RC.2 installations must also apply the
+[Content schema upgrade](../../schema/README.md#upgrade-an-existing-category-content-schema).
 
 Both columns omit the `Maatify\Category\` prefix. Names that are not listed keep
 their RC.2 namespace, including `Factory\CategoryFactory` and
