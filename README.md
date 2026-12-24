@@ -93,7 +93,7 @@ Host's PDO and clock to the factory:
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
 use Maatify\Category\Factory\CategoryFactory;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
 
 $category = CategoryFactory::create($pdo, $clock);
 $categoryId = $category->categories()->create(new CreateCategoryCommand('clothing'));
@@ -127,6 +127,7 @@ propagate as `PDOException`; the Host maps errors to its transport or UI.
 ## Documentation
 
 - [Consumer Usage Guide](docs/guides/USAGE_GUIDE.md)
+- [Migrating class names from RC.2](docs/guides/NAMESPACE_MIGRATION.md)
 - [Executable examples](examples/)
 - [Category Package Reference](CATEGORY_PACKAGE_REFERENCE.md)
 - [Schema setup](schema/README.md)

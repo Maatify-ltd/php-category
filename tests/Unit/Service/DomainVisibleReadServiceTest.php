@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Service;
 
 use DateTimeImmutable;
-use Maatify\Category\Query\Contract\CategoryReadQueryInterface;
-use Maatify\Category\Content\Query\Contract\CategoryContentReadQueryInterface;
-use Maatify\Category\ImageAssignment\Query\Contract\CategoryImageAssignmentReadQueryInterface;
-use Maatify\Category\Query\DTO\CategoryCollectionDTO;
-use Maatify\Category\Query\DTO\CategoryDTO;
+use Maatify\Category\Category\Query\Consumer\Repository\CategoryReadQueryInterface;
+use Maatify\Category\Content\Query\Consumer\Repository\CategoryContentReadQueryInterface;
+use Maatify\Category\ImageAssignment\Query\Consumer\Repository\CategoryImageAssignmentReadQueryInterface;
+use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
+use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Content\Query\DTO\CategoryContentCollectionDTO;
 use Maatify\Category\Content\Query\DTO\CategoryContentDTO;
-use Maatify\Category\Query\DTO\CategoryVisibleListCriteriaDTO;
+use Maatify\Category\Common\Criteria\CategoryVisibleListCriteriaDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentCollectionDTO;
 use Maatify\Category\ImageAssignment\Query\DTO\CategoryImageAssignmentDTO;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
-use Maatify\Category\Exception\CategoryNotFoundException;
+use Maatify\Category\Category\Exception\CategoryNotFoundException;
 
 final class DomainVisibleReadServiceTest extends DomainReadServiceTestCase
 {

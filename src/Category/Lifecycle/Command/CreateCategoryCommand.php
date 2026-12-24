@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Lifecycle\Command;
+namespace Maatify\Category\Category\Lifecycle\Command;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
 use Maatify\Category\Common\Exception\CategoryInvalidArgumentException;
 
 /**

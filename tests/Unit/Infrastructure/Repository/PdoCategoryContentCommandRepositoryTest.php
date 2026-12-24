@@ -6,7 +6,7 @@ namespace Maatify\Category\Tests\Unit\Infrastructure\Repository;
 
 use DateTimeImmutable;
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
-use Maatify\Category\Content\Infrastructure\PdoCategoryContentCommandRepository;
+use Maatify\Category\Content\Repository\Pdo\PdoCategoryContentCommandRepository;
 use PDO;
 use PDOStatement;
 use PHPUnit\Framework\TestCase;

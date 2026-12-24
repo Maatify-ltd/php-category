@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking:** 82 classes published in RC.2 move to new namespaces. Short names,
+  methods, the schema, and stored data do not change. Hosts must update imports,
+  names stored as strings, and PHP-serialized values. There are no aliases. See
+  the [name map](docs/guides/NAMESPACE_MIGRATION.md).
 - Require PHP `^8.4` in place of the security patch floors in RC.2. CI now also
   covers PHP 8.6. The Host remains responsible for running a patched PHP version.
 - Require `maatify/php-persistence:^1.1` in place of the exact `1.0.0-rc.1`

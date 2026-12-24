@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
-use Maatify\Category\ContentField\CategoryContentFieldFormatEnum;
-use Maatify\Category\ContentField\CategoryContentFieldScopeDTO;
+use Maatify\Category\ContentField\Enum\CategoryContentFieldFormatEnum;
+use Maatify\Category\ContentField\DTO\CategoryContentFieldScopeDTO;
 use Maatify\Category\ContentField\Mutation\Command\CreateCategoryContentFieldCommand;
 use Maatify\Category\Factory\CategoryFactory;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\CategoryImageAssignmentScopeDTO;
+use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
-use Maatify\Category\Lifecycle\Command\CreateCategoryCommand;
-use Maatify\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
-use Maatify\Category\Lifecycle\Enum\CategoryStatusEnum;
-use Maatify\Category\Query\DTO\CategoryListCriteriaDTO;
+use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
+use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\SharedCommon\Infrastructure\SystemClock;
 

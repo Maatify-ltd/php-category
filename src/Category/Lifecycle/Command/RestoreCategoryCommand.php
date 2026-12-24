@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Maatify\Category\Lifecycle\Command;
+namespace Maatify\Category\Category\Lifecycle\Command;
 
 use Maatify\Category\Common\DTO\CategoryIdDTO;
 

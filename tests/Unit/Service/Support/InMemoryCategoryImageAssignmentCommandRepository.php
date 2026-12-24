@@ -6,7 +6,7 @@ namespace Maatify\Category\Tests\Unit\Service\Support;
 
 use DateTimeImmutable;
 use Maatify\Category\ImageAssignment\Assignment\Command\CreateCategoryImageAssignmentCommand;
-use Maatify\Category\ImageAssignment\Contract\CategoryImageAssignmentCommandRepositoryInterface;
+use Maatify\Category\ImageAssignment\Repository\CategoryImageAssignmentCommandRepositoryInterface;
 use Maatify\Category\ImageAssignment\Default\Command\ClearCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageAssignment\Lifecycle\Command\RestoreCategoryImageAssignmentCommand;

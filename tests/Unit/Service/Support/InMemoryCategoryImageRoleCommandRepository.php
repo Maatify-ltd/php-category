@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Maatify\Category\Tests\Unit\Service\Support;
 
 use DateTimeImmutable;
-use Maatify\Category\ImageRole\Contract\CategoryImageRoleCommandRepositoryInterface;
+use Maatify\Category\ImageRole\Repository\CategoryImageRoleCommandRepositoryInterface;
 use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\RestoreCategoryImageRoleCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\SoftDeleteCategoryImageRoleCommand;
