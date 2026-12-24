@@ -12,8 +12,13 @@ use Maatify\Category\ImageAssignment\DTO\CategoryImageAssignmentScopeDTO;
 use Maatify\Category\ImageAssignment\Default\Command\SetCategoryImageAssignmentDefaultCommand;
 use Maatify\Category\ImageRole\Lifecycle\Command\CreateCategoryImageRoleCommand;
 use Maatify\Category\Category\Lifecycle\Command\CreateCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\RestoreCategoryCommand;
+use Maatify\Category\Category\Lifecycle\Command\SoftDeleteCategoryCommand;
 use Maatify\Category\Category\Lifecycle\Command\UpdateCategoryStatusCommand;
 use Maatify\Category\Category\Lifecycle\Enum\CategoryStatusEnum;
+use Maatify\Category\Category\Ordering\Command\UpdateCategoryDisplayOrderCommand;
+use Maatify\Category\Category\Query\DTO\CategoryCollectionDTO;
+use Maatify\Category\Category\Query\DTO\CategoryDTO;
 use Maatify\Category\Category\Query\Management\Criteria\CategoryListCriteriaDTO;
 use Maatify\PhpPersistence\Pagination\Criteria\PageRequest;
 use Maatify\SharedCommon\Infrastructure\SystemClock;
@@ -34,6 +39,12 @@ $pdo = new PDO($dsn, $username, $password, [
 ]);
 $category = CategoryFactory::create($pdo, new SystemClock(new DateTimeZone('UTC')));
 
+/** @return list<int> */
+$ids = static fn(CategoryCollectionDTO $categories): array => array_map(
+    static fn(CategoryDTO $item): int => $item->id,
+    iterator_to_array($categories, false),
+);
+
 $pdo->beginTransaction();
 try {
     $suffix = bin2hex(random_bytes(6));
@@ -42,8 +53,25 @@ try {
     // Create a visible hierarchy that the Host can render.
     $rootId = $category->categories()->create(new CreateCategoryCommand('example-root-' . $suffix));
     $childId = $category->categories()->create(new CreateCategoryCommand($childCode, $rootId));
-    if (count($category->categories()->listChildren($rootId)) !== 1) {
-        throw new RuntimeException('The child category was not visible.');
+    $secondId = $category->categories()->create(new CreateCategoryCommand('example-second-' . $suffix, $rootId));
+    if ($ids($category->categories()->listChildren($rootId)) !== [$childId, $secondId]) {
+        throw new RuntimeException('The child categories were not visible in creation order.');
+    }
+
+    // Positions are one-based within the siblings of one parent.
+    $category->categories()->updateDisplayOrder(new UpdateCategoryDisplayOrderCommand($secondId, 1));
+    if ($ids($category->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
+        throw new RuntimeException('The child categories were not reordered.');
+    }
+
+    // A soft-deleted category keeps its identity and returns to its free position.
+    $category->categories()->softDelete(new SoftDeleteCategoryCommand($secondId));
+    if ($ids($category->categories()->listChildren($rootId)) !== [$childId]) {
+        throw new RuntimeException('The deleted category was still visible.');
+    }
+    $category->categories()->restore(new RestoreCategoryCommand($secondId));
+    if ($ids($category->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
+        throw new RuntimeException('The category was not restored to its position.');
     }
 
     // Publish localized content and JSON metadata in one language/platform scope.
@@ -67,7 +95,11 @@ try {
     }
 
     // In a real Host, the asset ID comes from the Host's Media/Storage workflow.
-    $roleId = $category->imageRoles()->create(new CreateCategoryImageRoleCommand('gallery_' . $suffix));
+    $roleKey = 'gallery_' . $suffix;
+    $roleId = $category->imageRoles()->create(new CreateCategoryImageRoleCommand($roleKey));
+    if ($category->imageRoles()->getByKeyForManagement($roleKey)->id !== $roleId) {
+        throw new RuntimeException('The image role was not found by its key.');
+    }
     $scope = new CategoryImageAssignmentScopeDTO('en-US', 'web', $roleId);
     $imageId = $category->images()->assign(new CreateCategoryImageAssignmentCommand($childId, 700, $scope));
     $category->images()->setDefault(new SetCategoryImageAssignmentDefaultCommand($imageId));
@@ -83,12 +115,13 @@ try {
 
     // An inactive category disappears from consumer reads but remains in management.
     $category->categories()->updateStatus(new UpdateCategoryStatusCommand($childId, CategoryStatusEnum::INACTIVE));
-    $page = $category->categories()->paginateForManagement(
+    $page = $category->categories()->paginateChildrenForManagement(
+        $rootId,
         new CategoryListCriteriaDTO(search: $childCode),
         new PageRequest(page: 1, perPage: 10, sortBy: 'id'),
     );
     if (
-        count($category->categories()->listChildren($rootId)) !== 0
+        $ids($category->categories()->listChildren($rootId)) !== [$secondId]
         || count($page->data) !== 1
         || $page->data[0]->id !== $childId
     ) {

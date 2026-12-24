@@ -1,10 +1,10 @@
 # Category examples
 
 [category-workflow.php](category-workflow.php) demonstrates the public Category
-facade against MySQL. It creates a hierarchy, adds localized content and a
-scoped JSON field, assigns an external image as the exact-scope default, and
-compares storefront visibility with management pagination after changing a
-Category's status.
+facade against MySQL. It creates and reorders a hierarchy, deletes and restores a
+Category, adds localized content and a scoped JSON field, assigns an external
+image as the exact-scope default, and compares storefront visibility with
+management pagination after changing a Category's status.
 
 From the repository checkout, install the [development prerequisites](../CONTRIBUTING.md)
 and run the example with the same database launcher used in CI:

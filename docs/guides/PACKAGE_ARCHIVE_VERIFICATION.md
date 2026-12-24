@@ -28,9 +28,20 @@ exact Persistence RC required by that release. The current verifier checks the
 Persistence Stable range for the next candidate.
 
 ```bash
-candidate=077e5693aec227a1b2551f18f0cef0b2a4db4987
-bash scripts/ci/check-package-archives.sh "$candidate" --release-candidate 1.0.0-rc.2
+(
+    set -eu
+    candidate=077e5693aec227a1b2551f18f0cef0b2a4db4987
+    test "$(git rev-parse 'v1.0.0-rc.2^{commit}')" = "$candidate"
+    test "$(git rev-parse HEAD)" = "$candidate"
+    checkout_status=$(git status --porcelain=v1 --untracked-files=all)
+    test -z "$checkout_status"
+    bash scripts/ci/check-package-archives.sh "$candidate" --release-candidate 1.0.0-rc.2
+)
 ```
+
+The command stops before the check when the tag or the checkout is not the exact
+release commit, when the checkout has local changes or untracked files, or when
+Git cannot read the checkout state.
 
 CI invokes `--verify-prepared`. It reads the undated candidate version from
 the specified commit's CHANGELOG and runs only the structural comparison when

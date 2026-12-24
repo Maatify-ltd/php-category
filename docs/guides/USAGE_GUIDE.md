@@ -22,11 +22,16 @@ application layer.
 
 ## Installation and prerequisites
 
-This guide describes `v1.0.0-rc.2`, the current release candidate published on
-Packagist. Install it using the exact command in the
-[README](../../README.md#installation). It keeps the root stability policy
-at `stable` and explicitly allows the required Persistence RC. For the
-previously published RC.1, see its
+This guide describes the unreleased `main` branch, whose class names and some
+behavior differ from the published releases. The
+[name map](NAMESPACE_MIGRATION.md) and [changelog](../../CHANGELOG.md) list the
+differences.
+
+The current release candidate published on Packagist is `v1.0.0-rc.2`. Install it
+using the exact command in the [README](../../README.md#installation), and follow
+its [tagged guide](https://github.com/Maatify-ltd/php-category/blob/v1.0.0-rc.2/docs/guides/USAGE_GUIDE.md).
+The command keeps the root stability policy at `stable` and explicitly allows the
+required Persistence RC. For the previously published RC.1, see its
 [tagged guide](https://github.com/Maatify-ltd/php-category/blob/v1.0.0-rc.1/docs/USAGE_GUIDE.md).
 
 RC.2 requires PHP `>=8.4.27 <8.5 || >=8.5.12 <9.0`, `ext-ctype`,
@@ -59,12 +64,13 @@ It exercises all five domain APIs in one Host-owned transaction.
 
 | Capability | Walkthrough | Example step |
 | --- | --- | --- |
-| Category hierarchy, lifecycle, and visibility | [Categories](#categories) | Create a parent and a child, change the child's status, and read the management view |
+| Category hierarchy, lifecycle, and visibility | [Categories](#categories) | Create a parent and two children, delete and restore one, then deactivate the other and read both views |
+| Category ordering | [Categories](#categories) | Move the second child to the first position and read the order |
 | Localized Category Content | [Category Content](#category-content) | Write and read a localized name |
 | Exact-scope structured fields | [Content Fields](#content-fields) | Write JSON and read it in the same language and platform scope |
-| Image Roles | [Image Roles](#image-roles) | Create and look up a Host-defined role |
+| Image Roles | [Image Roles](#image-roles) | Create a Host-defined role and look it up by key |
 | Image Assignments and default selection | [Image Assignments](#image-assignments-and-the-external-media-workflow) | Assign an existing Media Asset ID, set a default, and read the exact scope |
-| Management pagination | [Management pagination](#management-pagination) | Page through children using typed criteria and the shared page request |
+| Management pagination | [Management pagination](#management-pagination) | Page through the children of one parent with a code search and the shared page request |
 | Host transaction and clock | [Transactions and the Host clock](#transactions-and-the-host-clock) | Pass a Host clock and roll back the example writes |
 
 ## Factory and facade
@@ -705,6 +711,13 @@ classified may propagate as `PDOException`. A stored value that is readable but
 breaks a rule of a package DTO, such as a blank Content name, throws
 `CategoryInvalidArgumentException`. The Host should map these outcomes to its
 own transport or UI policy without changing the package contracts.
+
+All package exceptions implement `CategoryExceptionInterface`. Persistence's
+`OrderingExecutionException` and `TransactionExecutionException` do not, and the
+package does not wrap them. After either of them or a driver failure, check the
+Host transaction and connection before reuse, as the
+[persistence contract](../../CATEGORY_PACKAGE_REFERENCE.md#persistence-contract)
+describes.
 
 ## Transactions and the Host clock
 

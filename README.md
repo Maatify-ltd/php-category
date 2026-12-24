@@ -88,7 +88,9 @@ That artifact has different PHP and Persistence requirements.
 ## Quick Usage
 
 Install the [Category schema](schema/README.md) in the Host database. Pass the
-Host's PDO and clock to the factory:
+Host's PDO and clock to the factory. This example uses the class names of the
+unreleased `main` branch. For RC.2, follow its
+[tag documentation](https://github.com/Maatify-ltd/php-category/tree/v1.0.0-rc.2):
 
 ```php
 use Maatify\Category\Content\Mutation\Command\CreateCategoryContentCommand;
@@ -121,8 +123,12 @@ fallback and Media Asset resolution are Host responsibilities.
 
 The Host owns the PDO connection, outer transaction, and clock. Services
 reuse that connection and preserve Host commit and rollback. The package
-classifies selected storage errors. Unclassified driver failures can
-propagate as `PDOException`; the Host maps errors to its transport or UI.
+classifies selected storage errors and marks its own exceptions with
+`CategoryExceptionInterface`. Persistence's `OrderingExecutionException` and
+`TransactionExecutionException`, and unclassified driver failures such as
+`PDOException`, propagate unchanged. After any of these, the Host must
+[check its transaction and connection](CATEGORY_PACKAGE_REFERENCE.md#persistence-contract)
+before reuse. The Host maps errors to its transport or UI.
 
 ## Documentation
 
