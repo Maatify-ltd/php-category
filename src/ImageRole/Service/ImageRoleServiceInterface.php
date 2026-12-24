@@ -18,9 +18,15 @@ use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
 /**
  * Public application contract for Image Role mutations and management reads.
  *
- * An integer identity below 1 throws CategoryInvalidArgumentException. An invalid
- * stored or generated value throws CategoryPersistenceException. Driver failures that
- * are not classified propagate unchanged, usually as PDOException.
+ * An integer identity below 1 throws CategoryInvalidArgumentException.
+ *
+ * Stored values fail in two ways. A value that cannot be read as its column type, such
+ * as an unknown status, and an invalid generated identity throw
+ * CategoryPersistenceException. A readable value that breaks a rule of a package
+ * DTO, such as a blank key, throws CategoryInvalidArgumentException.
+ *
+ * Driver failures that are not classified propagate unchanged, usually as
+ * PDOException.
  *
  * Mutations can also throw Persistence's TransactionExecutionException when the
  * transaction cannot be settled. After these or a driver failure, a Host that owns the
@@ -92,8 +98,12 @@ interface ImageRoleServiceInterface
      * under the supplied criteria.
      *
      * The page request sets the page size (20 by default, 1 to 100) and the sort. The
-     * maxResults criterion is not used. Sort keys: role_key, status, id, created_at. The
-     * default is role_key ascending; an unknown key selects it.
+     * maxResults criterion is not used.
+     *
+     * Sort keys: role_key, status, id, created_at. A missing or unknown key selects
+     * role_key.
+     * The direction is resolved separately: a missing or invalid direction selects
+     * ascending, and a valid direction also applies when the key is replaced.
      *
      * @return PageResultDTO<CategoryImageRoleDTO>
      */

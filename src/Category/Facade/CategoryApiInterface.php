@@ -22,9 +22,15 @@ use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
  * Public application contract for Category mutations, visible reads, and management
  * reads.
  *
- * An integer identity below 1 throws CategoryInvalidArgumentException. An invalid
- * stored or generated value throws CategoryPersistenceException. Driver failures that
- * are not classified propagate unchanged, usually as PDOException.
+ * An integer identity below 1 throws CategoryInvalidArgumentException.
+ *
+ * Stored values fail in two ways. A value that cannot be read as its column type, such
+ * as an unknown status, and an invalid generated identity throw
+ * CategoryPersistenceException. A readable value that breaks a rule of a package
+ * DTO, such as a position below 1, throws CategoryInvalidArgumentException.
+ *
+ * Driver failures that are not classified propagate unchanged, usually as
+ * PDOException.
  *
  * Mutations can also throw Persistence's TransactionExecutionException when the
  * transaction cannot be settled, and its OrderingExecutionException when a position
@@ -149,8 +155,12 @@ interface CategoryApiInterface
      * the supplied criteria.
      *
      * The page request sets the page size (20 by default, 1 to 100) and the sort. The
-     * maxResults criterion is not used. Sort keys: display_order, code, id, created_at.
-     * The default is display_order ascending; an unknown key selects it.
+     * maxResults criterion is not used.
+     *
+     * Sort keys: display_order, code, id, created_at. A missing or unknown key selects
+     * display_order.
+     * The direction is resolved separately: a missing or invalid direction selects
+     * ascending, and a valid direction also applies when the key is replaced.
      *
      * @return PageResultDTO<CategoryDTO>
      */

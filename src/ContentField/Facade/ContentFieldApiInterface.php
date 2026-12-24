@@ -23,9 +23,16 @@ use Maatify\PhpPersistence\Pagination\DTO\PageResultDTO;
  * Public application contract for Content Field mutations, visible reads, and
  * management reads.
  *
- * An integer identity below 1 throws CategoryInvalidArgumentException. An invalid
- * stored or generated value throws CategoryPersistenceException. Driver failures that
- * are not classified propagate unchanged, usually as PDOException.
+ * An integer identity below 1 throws CategoryInvalidArgumentException.
+ *
+ * Stored values fail in two ways. A value that cannot be read as its column type, such
+ * as an unknown format, and an invalid generated identity throw
+ * CategoryPersistenceException. A readable value that breaks a rule of a package
+ * DTO, such as a JSON field whose value is not valid JSON, throws
+ * CategoryInvalidArgumentException.
+ *
+ * Driver failures that are not classified propagate unchanged, usually as
+ * PDOException.
  *
  * Mutations can also throw Persistence's TransactionExecutionException when the
  * transaction cannot be settled, and its OrderingExecutionException when a position
@@ -115,9 +122,12 @@ interface ContentFieldApiInterface
      * under the supplied criteria.
      *
      * The page request sets the page size (20 by default, 1 to 100) and the sort. The
-     * maxResults criterion is not used. Sort keys: business_order, category_id, field_key,
-     * display_order, id, created_at. The default is business_order ascending, the order of
-     * listForManagement(); an unknown key selects it.
+     * maxResults criterion is not used.
+     *
+     * Sort keys: business_order, category_id, field_key, display_order, id, created_at. A
+     * missing or unknown key selects business_order, the order of listForManagement().
+     * The direction is resolved separately: a missing or invalid direction selects
+     * ascending, and a valid direction also applies when the key is replaced.
      *
      * @return PageResultDTO<CategoryContentFieldDTO>
      */

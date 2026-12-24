@@ -20,9 +20,12 @@ final readonly class CategoryImageAssignmentListCriteriaDTO implements \JsonSeri
      * A null Category or scope adds no filter. In a supplied scope, a null language or platform matches
      * only null.
      *
-     * roleFilter controls Role matching. When it is omitted, the scope decides: no scope matches every
-     * Role, a scope without a Role matches only assignments without a Role, and a scope with a Role
-     * matches that Role.
+     * A null roleFilter derives Role matching from the scope: no scope matches every Role,
+     * a scope without a Role matches only assignments without a Role, and a scope with a
+     * Role matches that Role.
+     *
+     * A supplied roleFilter replaces the Role of the scope: omitted() matches every Role,
+     * exactNull() matches only assignments without a Role, and forRole() matches one Role.
      *
      * maxResults (1 to 100) bounds list reads only; paginated reads use the page request.
      */
