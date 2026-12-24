@@ -54,23 +54,27 @@ try {
     $rootId = $category->categories()->create(new CreateCategoryCommand('example-root-' . $suffix));
     $childId = $category->categories()->create(new CreateCategoryCommand($childCode, $rootId));
     $secondId = $category->categories()->create(new CreateCategoryCommand('example-second-' . $suffix, $rootId));
-    if ($ids($category->consumer()->categories()->listChildren($rootId)) !== [$childId, $secondId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$childId, $secondId]) {
         throw new RuntimeException('The child categories were not visible in creation order.');
     }
 
     // Positions are one-based within the siblings of one parent.
     $category->categories()->updateDisplayOrder(new UpdateCategoryDisplayOrderCommand($secondId, 1));
-    if ($ids($category->consumer()->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$secondId, $childId]) {
         throw new RuntimeException('The child categories were not reordered.');
     }
 
     // A soft-deleted category keeps its identity and returns to its free position.
     $category->categories()->softDelete(new SoftDeleteCategoryCommand($secondId));
-    if ($ids($category->consumer()->categories()->listChildren($rootId)) !== [$childId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$childId]) {
         throw new RuntimeException('The deleted category was still visible.');
     }
     $category->categories()->restore(new RestoreCategoryCommand($secondId));
-    if ($ids($category->consumer()->categories()->listChildren($rootId)) !== [$secondId, $childId]) {
+    $children = $category->consumer()->categories()->listChildren($rootId);
+    if ($ids($children) !== [$secondId, $childId]) {
         throw new RuntimeException('The category was not restored to its position.');
     }
 
