@@ -90,7 +90,7 @@ abstract class CategoryMySqlIntegrationTestCase extends TestCase
         $this->connection = null;
 
         if ($problems !== []) {
-            // PHPUnit reports only the first failure, so a test that already failed would hide these.
+            // Some PHPUnit versions report only the first failure, so a test that already failed would hide these.
             fwrite(STDERR, sprintf("\n%s:\n%s\n", static::class, implode("\n", $problems)));
         }
         self::assertSame([], $problems, implode("\n", $problems));
