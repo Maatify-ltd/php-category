@@ -1177,8 +1177,8 @@ The package is `maatify/php-category`, type `library`, under the
 `Maatify\Category\` PSR-4 namespace. Its direct runtime requirements are PHP
 `^8.4`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
 `ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:^1.1`,
-and `maatify/shared-common:^1.0`. These requirements describe `v1.0.0-rc.3`,
-which was unpublished at preparation. The previously published
+and `maatify/shared-common:^1.0`. These requirements describe the published
+[RC.3](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.3). The previously published
 [RC.2](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.2) and
 [RC.1](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.1) keep the
 requirements recorded at their tags.

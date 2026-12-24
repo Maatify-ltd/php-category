@@ -22,8 +22,8 @@ application layer.
 
 ## Installation and prerequisites
 
-This guide describes `v1.0.0-rc.3`, which was unpublished at preparation. After
-publication, install it using the exact command in the
+This guide describes `v1.0.0-rc.3`, the current release candidate published on
+Packagist. Install it using the exact command in the
 [README](../../README.md#installation). Its class names, consumer read calls, and some
 behavior differ from RC.2. The [migration guide](NAMESPACE_MIGRATION.md) and
 [changelog](../../CHANGELOG.md) list the differences. For the previously published
