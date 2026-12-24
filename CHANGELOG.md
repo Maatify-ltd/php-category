@@ -5,6 +5,24 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Require `maatify/php-persistence:^1.0` in place of the exact `1.0.0-rc.1`
+  trial. Hosts no longer need an RC stability allowance for Persistence.
+  Published RC.2 keeps the dependency recorded at its tag.
+- Reordering and position allocation follow the Persistence Stable contract.
+  Position allocation inside a transaction stops after 64 locking tail reads
+  with the shared `OrderingExecutionException`. A reorder whose transaction or
+  savepoint cannot be settled throws `TransactionExecutionException` or the
+  original driver failure. The Host must then check its transaction and
+  connection before reuse, as described in the
+  [persistence contract](CATEGORY_PACKAGE_REFERENCE.md#persistence-contract).
+- Shared `SortDirectionEnum` cases are named `Asc` and `Desc`. The `ASC` and
+  `DESC` aliases and the backing values still work. Code that reads case names
+  or stores PHP-serialized enum values must be updated.
+
 ## [1.0.0-rc.2] - 2026-11-15
 
 ### Changed

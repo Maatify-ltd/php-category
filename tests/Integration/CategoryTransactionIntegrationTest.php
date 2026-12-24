@@ -103,7 +103,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
         $connection->beginTransaction();
         try {
             $imageService->setDefault(new SetCategoryImageAssignmentDefaultCommand($firstId));
-            self::assertTrue($connection->inTransaction());
+            $this->assertHostTransactionIsOpen($connection);
             $firstAssignment = $reader->findImageAssignmentById($firstId);
             self::assertNotNull($firstAssignment);
             self::assertTrue($firstAssignment->isDefault);
@@ -121,7 +121,7 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
         $connection->beginTransaction();
         try {
             $imageService->setDefault(new SetCategoryImageAssignmentDefaultCommand($secondId));
-            self::assertTrue($connection->inTransaction());
+            $this->assertHostTransactionIsOpen($connection);
             $secondAssignment = $reader->findImageAssignmentById($secondId);
             self::assertNotNull($secondAssignment);
             self::assertTrue($secondAssignment->isDefault);
@@ -275,6 +275,11 @@ final class CategoryTransactionIntegrationTest extends CategoryMySqlIntegrationT
             'assignments' => $this->displayOrderForId($writer, 'maa_category_category_image_assignments', $assignmentId),
             'fields' => $this->displayOrderForId($writer, 'maa_category_category_content_fields', $fieldId),
         ]);
+    }
+
+    private function assertHostTransactionIsOpen(PDO $connection): void
+    {
+        self::assertTrue($connection->inTransaction());
     }
 
     private function displayOrderForId(PDO $connection, string $table, int $id): int

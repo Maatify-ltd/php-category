@@ -64,8 +64,9 @@ qualification before support is claimed.
 The package requires `ext-ctype`, `ext-mbstring`, `ext-pdo`, and
 `ext-pdo_mysql`. It uses MySQL 8.0.16+ with InnoDB and enforced `CHECK`
 constraints. Runtime dependencies are `maatify/exceptions`,
-`maatify/shared-common`, and the exact `maatify/php-persistence 1.0.0-rc.1`
-trial. See [composer.json](composer.json)
+`maatify/shared-common`, and `maatify/php-persistence`. Published RC.2 requires
+the exact Persistence `1.0.0-rc.1` trial. The unreleased `main` branch requires
+`maatify/php-persistence:^1.0`. See [composer.json](composer.json)
 for the declared constraints and [local verification](CONTRIBUTING.md#local-verification)
 for the Composer and runtime checks.
 

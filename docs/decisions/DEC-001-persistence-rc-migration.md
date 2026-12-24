@@ -6,7 +6,8 @@
 |---|---|
 | Decision ID | DEC-001 |
 | Title | Adopt the published Persistence RC in Category |
-| Status | ACTIVE |
+| Status | SUPERSEDED |
+| Superseded By | [DEC-007](DEC-007-persistence-stable-line.md) |
 | Scope / Concern | Shared Ordering, Pagination, and Transactions |
 | Decision Authority / Deciders | Project Owner, authorizing migration to the published replacement RC |
 | Canonical Contract / Current Owner | [Category Package Reference](../../CATEGORY_PACKAGE_REFERENCE.md) |
