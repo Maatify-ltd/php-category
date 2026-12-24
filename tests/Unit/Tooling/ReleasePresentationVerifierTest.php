@@ -11,6 +11,12 @@ final class ReleasePresentationVerifierTest extends TestCase
 {
     private const string TARGET = '9.8.7-rc.6';
     private const string INSTALL = 'composer require maatify/php-category:9.8.7-rc.6';
+    private const string STABLE_TARGET = '9.8.7';
+    private const array STABLE_CHANGES = [
+        'CHANGELOG.md' => ['## [9.8.7-rc.6]' => '## [9.8.7]'],
+        'README.md' => ['v9.8.7--rc.6' => 'v9.8.7', self::INSTALL => 'composer require maatify/php-category:9.8.7'],
+        'SECURITY.md' => ['| `v9.8.7-rc.6` | Prepared Release Candidate |' => '| `v9.8.7` | Prepared Stable Release |'],
+    ];
     private const array FILES = ['CHANGELOG.md', 'README.md', 'SECURITY.md', 'composer.json'];
 
     private string $artifact;
@@ -119,6 +125,45 @@ final class ReleasePresentationVerifierTest extends TestCase
         yield 'outdated persistence range' => ['composer.json', '^1.1', '^1.0', 'Persistence Stable range'];
     }
 
+    public function testAcceptsAPreparedStableRelease(): void
+    {
+        $this->writeArtifact(self::STABLE_CHANGES);
+
+        [$status, $output] = $this->verify(self::STABLE_TARGET);
+
+        self::assertSame(0, $status, $output);
+        self::assertSame(self::STABLE_TARGET, trim($output));
+    }
+
+    #[DataProvider('rejectedStablePresentationProvider')]
+    public function testRejectsReleaseCandidateWordingForAStableRelease(
+        string $file,
+        string $search,
+        string $replacement,
+        string $message,
+    ): void {
+        $changes = self::STABLE_CHANGES;
+        $changes[$file][$search] = $replacement;
+        $this->writeArtifact($changes);
+
+        [$status, $output] = $this->verify(self::STABLE_TARGET);
+
+        self::assertSame(1, $status, $output);
+        self::assertStringContainsString($message, $output);
+    }
+
+    /** @return iterable<string, array{string, string, string, string}> */
+    public static function rejectedStablePresentationProvider(): iterable
+    {
+        $row = '| `v9.8.7-rc.6` | Prepared Release Candidate |';
+        yield 'release candidate state' => ['SECURITY.md', $row, '| `v9.8.7` | Prepared Release Candidate |', 'Prepared Stable Release'];
+        yield 'release candidate row' => ['SECURITY.md', $row, $row, 'Prepared Stable Release'];
+        yield 'release candidate stability flag' => ['README.md', self::INSTALL, 'composer require maatify/php-category:9.8.7@RC', 'exactly one Composer install command'];
+        yield 'release candidate command' => ['README.md', self::INSTALL, self::INSTALL, 'exactly one Composer install command'];
+        yield 'release candidate badge' => ['README.md', 'v9.8.7--rc.6', 'v9.8.7--rc.6', 'Version badge'];
+        yield 'release candidate section' => ['CHANGELOG.md', '## [9.8.7-rc.6]', '## [9.8.7-rc.6]', 'undated candidate'];
+    }
+
     /** @param array<string, array<string, string>> $changes */
     private function writeArtifact(array $changes): void
     {
@@ -145,10 +190,10 @@ final class ReleasePresentationVerifierTest extends TestCase
     }
 
     /** @return array{int, string} */
-    private function verify(): array
+    private function verify(string $target = self::TARGET): array
     {
         $script = dirname(__DIR__, 3) . '/scripts/ci/check-release-presentation.sh';
-        $command = implode(' ', array_map(escapeshellarg(...), ['bash', $script, $this->artifact, self::TARGET]));
+        $command = implode(' ', array_map(escapeshellarg(...), ['bash', $script, $this->artifact, $target]));
         exec($command . ' 2>&1', $lines, $status);
 
         return [$status, implode("\n", $lines)];

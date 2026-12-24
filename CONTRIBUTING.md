@@ -41,8 +41,7 @@ composer audit --no-interaction --abandoned=fail
 composer check:style
 composer analyse
 composer test:unit
-bash scripts/ci/check-package-archives.sh HEAD
-vendor/bin/phpstan analyse examples --level=max --memory-limit=256M
+bash scripts/ci/check-package-archives.sh HEAD --verify-prepared
 bash scripts/ci/with-category-mysql.sh --install-schema php examples/category-workflow.php
 CATEGORY_MYSQL_VERSION=8.0.16 CATEGORY_MIGRATION_EXPECTED_MYSQL_VERSION=8.0.16 \
     bash scripts/ci/with-category-mysql.sh bash scripts/ci/check-scope-equality-migration.sh
@@ -58,16 +57,16 @@ newest dependencies for the running PHP version instead of PHP 8.4.0. See
 [release qualification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md#prepared-rc2-verification)
 for the checks required when a forward-eligible PHP minor reaches Stable.
 
-`composer check:style` checks package-owned PHP against PHP-FIG PER-CS 3.1
-using the PHP CS Fixer 3.0 rule set and a verifier for the 3.1 changes.
-`composer format` applies the fixer rules. Address any remaining 3.1 findings
-reported by the check, then rerun it. If the checker cannot classify a clear
-top-level comment that deliberately falls into the next case, submit a reviewed
-entry in `scripts/ci/per-cs-31-fallthrough-approved.json`. Use `file` for the
-repository-relative PHP path, `line` for the case line, `case` for the exact case
-label through its colon, and `comment` for the exact comment text without its
-delimiters. Normalize a multiline comment to a single line. An entry applies only
-at that location and cannot replace termination of the final case.
+`composer check:style` checks package-owned PHP with the PHP CS Fixer rule set in
+`.php-cs-fixer.dist.php` and does not change files. `composer format` applies the
+same rules. CI checks the style once, on PHP 8.4. `composer analyse` covers the
+source, tests, and examples.
+
+The archive check compares the Git and Composer archives with the committed tree.
+With `--verify-prepared`, as in CI, it also checks the release presentation and a
+clean Composer installation when the CHANGELOG has an undated release section. It
+reads the committed state, so commit your changes first. See
+[package archive verification](docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md).
 
 `composer test:integration` and `composer test` need Docker. Both run through the
 MySQL wrapper; `composer test:unit` does not. The MySQL wrapper uses the checkout’s `tests/compose.integration.yaml`.
