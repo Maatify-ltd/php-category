@@ -1177,12 +1177,11 @@ The package is `maatify/php-category`, type `library`, under the
 `Maatify\Category\` PSR-4 namespace. Its direct runtime requirements are PHP
 `^8.4`, `ext-ctype`, `ext-mbstring`, `ext-pdo`,
 `ext-pdo_mysql`, `maatify/exceptions:^1.0`, `maatify/php-persistence:^1.1`,
-and `maatify/shared-common:^1.0`. These requirements describe the unreleased
-`main` branch. The published `v1.0.0-rc.2` artifact requires PHP
-`>=8.4.27 <8.5 || >=8.5.12 <9.0` and exactly
-`maatify/php-persistence:1.0.0-rc.1`.
-The [previously published Category RC.1](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.1)
-retains the PHP constraint and Persistence dependency recorded at its tag.
+and `maatify/shared-common:^1.0`. These requirements describe `v1.0.0-rc.3`,
+which was unpublished at preparation. The previously published
+[RC.2](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.2) and
+[RC.1](https://packagist.org/packages/maatify/php-category#v1.0.0-rc.1) keep the
+requirements recorded at their tags.
 The compatibility matrix covers Stable PHP 8.4, 8.5, and 8.6. Later PHP 8 minors
 are forward-eligible in Composer and must pass that matrix before support is
 claimed. The PHP range states technical compatibility; the Host chooses and

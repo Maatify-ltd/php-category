@@ -1,18 +1,32 @@
 # Migrating from RC.2
 
-The next release moves classes to namespaces that follow the package's
+RC.3 moves classes to namespaces that follow the package's
 [source topology](../../CATEGORY_PACKAGE_REFERENCE.md#source-topology). The move
 itself does not change short class names, methods, the database schema, or stored
 data. There are no aliases for the old names.
 
-This guide covers the move and the new location of the
-[consumer reads](#move-the-consumer-reads). The same release has other breaking changes, listed
+This guide covers the [Composer requirements](#update-the-composer-requirements), the
+move, and the new location of the [consumer reads](#move-the-consumer-reads). RC.3 has other breaking changes, listed
 in the [changelog](../../CHANGELOG.md), and RC.2 installations must also apply the
 [Content schema upgrade](../../schema/README.md#upgrade-an-existing-category-content-schema).
 
 Both columns omit the `Maatify\Category\` prefix. Names that are not listed keep
 their RC.2 namespace, including `Factory\CategoryFactory` and
 `Facade\CategoryFacade`.
+
+## Update the Composer requirements
+
+The RC.2 installation command added `maatify/php-persistence:1.0.0-rc.1@RC` to your
+project, which conflicts with RC.3. After RC.3 is published on Packagist, remove that
+requirement without an update, then require RC.3 with its dependencies:
+
+```bash
+composer remove --no-update maatify/php-persistence
+composer require --with-all-dependencies maatify/php-category:1.0.0-rc.3
+```
+
+If your own code uses Persistence classes, also run
+`composer require maatify/php-persistence:^1.1`.
 
 ## Update a Host
 
