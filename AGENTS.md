@@ -14,7 +14,7 @@
 ## 2. نموذج Selective Pinned Adoption
 
 تعتمد المكتبة مجموعة انتقائية مثبتة من مستودع
-`Maatify/php-engineering-standards`. يحدد الـManifest المحلي:
+`Maatify-ltd/php-engineering-standards`. يحدد الـManifest المحلي:
 
 - الـ upstream repository والـ exact adoption commit.
 - Profile Activations والـ scopes والـ inheritance.
@@ -32,6 +32,14 @@
 [`maatify-standards-context-lifecycle`](.agents/skills/maatify-standards-context-lifecycle/SKILL.md)،
 ثم استخدم الـSkills المسجلة في الـManifest التي تناسب الدور ونوع العمل. توجّه
 الـSkills إلى المعايير المثبتة ولا تملك قواعد مستقلة.
+
+قبل التخطيط أو التنفيذ أو المراجعة، اقرأ أيضًا
+[`DECISIONS_INDEX.md`](docs/decisions/DECISIONS_INDEX.md) وسجلات القرارات
+`ACTIVE` المنطبقة على النطاق. اقرأ من
+[`AI_COLLABORATION_WORKFLOW_AR.md`](docs/php-engineering-standards/standards/ai/AI_COLLABORATION_WORKFLOW_AR.md)
+عقود الأدوار والسلطة والانطباق والأقسام اللازمة للمهمة بمعناها الكامل، لا من
+ملخص، واحتفظ بمجموعة المعايير والقرارات المنطبقة طوال المهمة. لا توجد ملفات
+`AGENTS.md` إضافية لمسارات أخرى في هذا المستودع.
 
 لا تُعد نسخ مجلد `standards/` كاملًا، ولا تنشئ مصدرًا موازيًا للقواعد داخل
 المشروع. لا تُعدّل الملفات المنسوخة من المعايير أثناء بناء المكتبة؛ أي ترقية
