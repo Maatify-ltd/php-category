@@ -1102,7 +1102,13 @@ scopes and atomic `updated_at` mutation. Creation retains the existing scope
 lock and delegates allocation to the shared current-read allocator inside the
 application transaction. A direct adapter invocation outside a transaction can
 still use the plain read. Concurrent direct writes require caller-side
-serialization. A Category move to a different parent and every restoration of
+serialization. When concurrent transactions create the first root Categories, the
+scope has no row to lock. After inserting at position 1, creation checks for another
+root on that position with a current read and moves the new row after the last root
+if it finds one. One of the callers can receive a lock wait timeout or a deadlock.
+An operation-local savepoint removes the inserted row when this check fails inside a
+Host transaction. The original exception propagates, and Category does not retry.
+A Category move to a different parent and every restoration of
 an ordered row lock the target scope and read it with current reads. The shared
 Ordering manager uses an operation-local savepoint
 for reorder writes inside a Host-owned transaction.
@@ -1113,7 +1119,8 @@ allocation inside a transaction raises
 `TAIL_READ_LIMIT_EXCEEDED` metadata when the scope tail does not stabilize
 within 64 locking reads.
 
-A reorder also fails when its transaction or savepoint cannot be settled.
+A reorder or the creation of a first root Category also fails when its transaction
+or savepoint cannot be settled.
 Category does not wrap these failures:
 
 - `Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException`
