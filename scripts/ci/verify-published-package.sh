@@ -9,16 +9,29 @@ repository_url=https://github.com/Maatify-ltd/php-category.git
 archive_url=https://api.github.com/repos/Maatify-ltd/php-category/zipball
 registry_url=https://repo.packagist.org/p2/maatify/php-category.json
 
-required_files=(
+# The required distribution content, as in check-package-archives.sh.
+required_paths=(
     CATEGORY_PACKAGE_REFERENCE.md
     CHANGELOG.md
+    CODE_OF_CONDUCT.md
+    CONTRIBUTING.md
     LICENSE
     README.md
     SECURITY.md
     composer.json
+    docs/decisions
+    docs/guides
+    examples
+    llms.txt
+    schema
+    src
+)
+required_files=(
+    docs/decisions/DECISIONS_INDEX.md
+    docs/guides/PACKAGE_ARCHIVE_VERIFICATION.md
     docs/guides/USAGE_GUIDE.md
     examples/README.md
-    llms.txt
+    examples/category-workflow.php
     schema/category.sql
 )
 # Files that only govern the development of this repository.
@@ -39,6 +52,7 @@ dependency_commit="${6:-}"
 
 # Causes: channel, content, or undetermined.
 not_pass() {
+    trap - EXIT
     printf 'Published Artifact Verification: NOT PASS\nCause: %s\n%s\n' "$1" "$2" >&2
     exit 1
 }
@@ -46,6 +60,9 @@ availability_in_doubt() {
     printf 'Publication State: RE-VERIFY\n' >&2
     not_pass "$1" "$2"
 }
+
+# Report any other failure before the audit as a verification that did not finish.
+trap 'not_pass undetermined "The verification stopped before it finished, with exit status $?."' EXIT
 
 evidence=$(cd "$3" 2>/dev/null && pwd -P) || not_pass undetermined "The qualification evidence directory is missing: $3"
 workspace=$(mktemp -d)
@@ -74,10 +91,19 @@ hash_files() (
     find . -type f -exec shasum -a 256 {} + | LC_ALL=C sort
 )
 
+# jq reads a sequence of documents and keeps the last of two equal keys. Accept neither.
+unambiguous_json() {
+    local paths
+    paths=$(jq --stream -c 'if length == 2 then .[0] else .[0][:-1] end' "$1") \
+        && [[ -n "$paths" && -z "$(LC_ALL=C sort <<< "$paths" | uniq -d)" ]]
+}
+
 # 1. Bind the retained qualification evidence to the exact version and commit.
 for file in qualification.json git.sha256 composer.sha256; do
     [[ -s "$evidence/$file" ]] || not_pass undetermined "Missing qualification evidence: $file"
 done
+unambiguous_json "$evidence/qualification.json" \
+    || not_pass undetermined 'The qualification evidence is not one unambiguous JSON document.'
 jq -e --arg version "$version" --arg commit "$commit" '
     .version == $version and .commit == $commit and .acceptance.result == "PASS"
         and (.acceptance.reference | type == "string" and length > 0)
@@ -102,9 +128,17 @@ done
 if grep '^other ' "$workspace/expected.entries"; then
     not_pass content 'The published content contains an entry that is not a file or a directory.'
 fi
+for path in "${required_paths[@]}"; do
+    [[ -e "$workspace/expected/$path" ]] || not_pass content "The published content is missing a required path: $path"
+done
 for file in "${required_files[@]}"; do
     [[ -f "$workspace/expected/$file" ]] || not_pass content "The published content is missing a required file: $file"
 done
+clean_run git -C "$workspace/repository" -c core.quotePath=false ls-tree -r --name-only "$commit" -- \
+    "${required_paths[@]}" > "$workspace/required.files"
+while IFS= read -r file; do
+    [[ -f "$workspace/expected/$file" ]] || not_pass content "The published content is missing a required file: $file"
+done < "$workspace/required.files"
 for path in "${governance_paths[@]}"; do
     [[ ! -e "$workspace/expected/$path" ]] || not_pass content "The published content contains a development governance file: $path"
 done
@@ -113,6 +147,8 @@ done
 cd "$workspace/project"
 clean_run curl -q --fail --silent --show-error "$registry_url" > "$workspace/registry.json" \
     || availability_in_doubt undetermined 'The package metadata could not be read.'
+unambiguous_json "$workspace/registry.json" \
+    || availability_in_doubt undetermined 'The package metadata is not one unambiguous JSON document.'
 jq -e --arg package "$package" --arg version "${version#v}" '
     [.packages[$package][] | select((.version | ascii_downcase | ltrimstr("v")) == $version)]
 ' "$workspace/registry.json" > "$workspace/records.json" \
@@ -144,15 +180,20 @@ verify_installed() {
         [.packages[] | select((.name | ascii_downcase) == $package)]
         | select(length == 1) | .[0]
         | select((.version | ltrimstr("v")) == $version and ."installation-source" == "dist"
-            and .dist.reference == $commit and ."install-path" == "../" + $package)
+            and .dist.reference == $commit and (.source == null or .source.reference == $commit)
+            and ."install-path" == "../" + $package)
         | {name, version, "installation-source", "install-path", dist, source}
     ' vendor/composer/installed.json
 }
+unambiguous_json vendor/composer/installed.json \
+    || not_pass undetermined 'The Composer installation record is not one unambiguous JSON document.'
 verify_installed "$package" "$version" "$commit" \
     || not_pass channel "Composer did not record one dist installation of $version at the qualified commit."
 jq -e --slurpfile records "$workspace/records.json" --arg package "$package" '
-    .packages[] | select(.name == $package) | .dist
-    | {type, url, reference} == ($records[0][0].dist | {type, url, reference})
+    def identity: {type, url, reference, shasum};
+    $records[0][0] as $record | .packages[] | select(.name == $package)
+    | (.dist | identity) == ($record.dist | identity)
+        and ($record.source == null or (.source | identity) == ($record.source | identity))
 ' vendor/composer/installed.json > /dev/null \
     || not_pass channel 'The installed distribution differs from the package metadata read before the installation.'
 if [[ -n "$dependency" ]]; then
@@ -171,7 +212,9 @@ hash_files "$installed" > "$workspace/installed.sha256"
 diff "$workspace/expected.sha256" "$workspace/installed.sha256" \
     || not_pass channel 'The installed files differ from the qualified content.'
 printf 'Mechanical verification passed: %s matches %s.\n' "$version" "$commit"
+trap - EXIT
 
+# The audit result is separate from the verification.
 audit_status=0
 verify_composer audit --abandoned=fail || audit_status=$?
 printf 'Strict Composer audit exit status: %s\n' "$audit_status"
